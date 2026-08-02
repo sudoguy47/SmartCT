@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, Lock, User, AlertCircle, ArrowRight, Loader2, KeyRound } from 'lucide-react';
+import { ShieldCheck, Lock, User, AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../../services/supabaseClient';
 
 interface AdminLoginProps {
@@ -21,51 +21,39 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess }) => {
 
     const input = emailOrUser.trim();
 
-    // 1. Fallback for default admin credentials
-    if ((input.toLowerCase() === 'admin' || input.toLowerCase() === 'admin@smartct.com') && password === 'password123') {
+    if (!isSupabaseConfigured() || !supabase) {
       setIsLoading(false);
-      onLoginSuccess();
-      navigate('/admin');
+      setError('Supabase is not configured. Please add your Supabase URL & Anon Key to environment variables.');
       return;
     }
 
-    // 2. Supabase Auth if configured
-    if (isSupabaseConfigured() && supabase) {
-      try {
-        const email = input.includes('@') ? input : `${input}@smartct.com`;
-        const { data, error: authErr } = await supabase.auth.signInWithPassword({
-          email: email,
-          password: password,
-        });
+    try {
+      const email = input.includes('@') ? input : `${input}@smartct.com`;
+      const { data, error: authErr } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password,
+      });
 
-        if (authErr) {
-          setError(authErr.message || 'Invalid email or password.');
-          setIsLoading(false);
-          return;
-        }
-
-        if (data?.session || data?.user) {
-          setIsLoading(false);
-          onLoginSuccess();
-          navigate('/admin');
-          return;
-        }
-      } catch (err: any) {
-        setError(err.message || 'Supabase authentication failed.');
+      if (authErr) {
+        setError(authErr.message || 'Invalid email or password.');
         setIsLoading(false);
         return;
       }
+
+      if (data?.session || data?.user) {
+        setIsLoading(false);
+        onLoginSuccess();
+        navigate('/admin');
+        return;
+      }
+    } catch (err: any) {
+      setError(err.message || 'Supabase authentication failed.');
+      setIsLoading(false);
+      return;
     }
 
     setIsLoading(false);
-    setError('Invalid credentials. (Default: admin / password123 or registered Supabase user)');
-  };
-
-  const handleQuickLogin = () => {
-    setEmailOrUser('admin');
-    setPassword('password123');
-    onLoginSuccess();
-    navigate('/admin');
+    setError('Invalid credentials.');
   };
 
   return (
@@ -80,7 +68,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess }) => {
         <div className="text-center mb-6">
           <h2 className="text-2xl font-bold text-zinc-100 tracking-tight">Admin & Educator Portal</h2>
           <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-            Sign in with your Supabase Admin account or default credentials
+            Sign in with your registered Supabase Admin account
           </p>
         </div>
 
@@ -94,14 +82,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess }) => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
-              Admin Email or Username
+              Admin Email
             </label>
             <div className="relative">
               <input
                 type="text"
                 value={emailOrUser}
                 onChange={(e) => setEmailOrUser(e.target.value)}
-                placeholder="admin@smartct.com or admin"
+                placeholder="admin@smartct.com"
                 required
                 className="w-full pl-10 pr-4 py-3 bg-zinc-950/80 border border-zinc-800 rounded-2xl text-zinc-100 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500/80 focus:border-transparent transition-all font-medium"
               />
@@ -142,16 +130,6 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess }) => {
             )}
           </button>
         </form>
-
-        <div className="mt-6 pt-5 border-t border-zinc-800/80 text-center">
-          <button
-            type="button"
-            onClick={handleQuickLogin}
-            className="text-xs text-zinc-400 hover:text-blue-400 transition-colors inline-flex items-center gap-1.5 cursor-pointer font-medium"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-zinc-500" /> Use Default Local Credentials (admin / password123)
-          </button>
-        </div>
       </div>
     </div>
   );
