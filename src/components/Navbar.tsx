@@ -39,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="sm:hidden">SmartCT</span>
               <span className="hidden sm:inline">SmartCT</span>
             </h1>
-            <p className="text-[10px] text-zinc-400 mt-0.5 hidden sm:block font-medium">Advanced Classtest Examination System</p>
+            <p className="text-[10px] text-zinc-400 mt-0.5 hidden sm:block font-medium">Advanced Class Test Examination System</p>
           </div>
         </Link>
 
