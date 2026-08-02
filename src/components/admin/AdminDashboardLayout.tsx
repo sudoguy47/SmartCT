@@ -43,8 +43,13 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
     };
   }, []);
 
-  const liveActiveCount = activeSessions.filter((s) => s.status !== 'terminated').length;
-  const liveViolationCount = activeSessions.reduce((acc, s) => acc + (s.status !== 'terminated' ? s.violations_count : 0), 0);
+  const isLiveSession = (s: ActiveExamSession) => {
+    const st = String(s.status || '').toLowerCase();
+    return st !== 'terminated' && st !== 'submitted' && st !== 'time expired' && st !== 'completed';
+  };
+
+  const liveActiveCount = activeSessions.filter(isLiveSession).length;
+  const liveViolationCount = activeSessions.reduce((acc, s) => acc + (isLiveSession(s) ? s.violations_count : 0), 0);
 
   const navItems = [
     { id: 'dashboard' as AdminTab, label: 'Dashboard', icon: LayoutDashboard },

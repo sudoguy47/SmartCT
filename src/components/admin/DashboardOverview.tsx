@@ -48,9 +48,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     loadSessions();
   };
 
-  // Live Takers Filter (Exclude Submitted & Terminated)
+  // Live Takers Filter (Exclude Submitted, Terminated & Time Expired)
   const now = Date.now();
-  const liveExamTakers = activeSessions.filter((s) => s.status !== 'Submitted' && s.status !== 'Terminated');
+  const liveExamTakers = activeSessions.filter((s) => {
+    const st = String(s.status || '').toLowerCase();
+    return st !== 'submitted' && st !== 'terminated' && st !== 'time expired' && st !== 'completed';
+  });
   const violationsCount = liveExamTakers.reduce((acc, s) => acc + s.violations_count, 0);
 
   // Filtered by search query (Name, ID, Roll, Course)

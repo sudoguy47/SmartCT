@@ -88,15 +88,24 @@ export const AntiCheatMonitor: React.FC<AntiCheatMonitorProps> = ({ showToast })
     loadData();
   };
 
-  const liveTakersCount = sessions.filter((s) => s.status !== 'Submitted' && s.status !== 'Terminated' && (s.status as any) !== 'completed').length;
-  const flaggedCount = sessions.filter((s) => s.violations_count > 0 && s.status !== 'Terminated' && s.status !== 'Submitted').length;
-  const terminatedCount = sessions.filter((s) => s.status === 'Terminated' || (s.status as any) === 'terminated').length;
+  const liveTakersCount = sessions.filter((s) => {
+    const st = String(s.status || '').toLowerCase();
+    return st !== 'submitted' && st !== 'terminated' && st !== 'time expired' && st !== 'completed';
+  }).length;
+
+  const flaggedCount = sessions.filter((s) => {
+    const st = String(s.status || '').toLowerCase();
+    return s.violations_count > 0 && st !== 'terminated' && st !== 'submitted' && st !== 'completed';
+  }).length;
+
+  const terminatedCount = sessions.filter((s) => String(s.status || '').toLowerCase() === 'terminated').length;
 
   const filteredSessions = sessions.filter((s) => {
-    if (filter === 'live' && (s.status === 'Submitted' || s.status === 'Terminated' || (s.status as any) === 'completed')) return false;
-    if (filter === 'flagged' && (s.violations_count === 0 || s.status === 'Terminated' || s.status === 'Submitted')) return false;
-    if (filter === 'terminated' && s.status !== 'Terminated' && (s.status as any) !== 'terminated') return false;
-    if (filter === 'completed' && s.status !== 'Submitted' && (s.status as any) !== 'completed') return false;
+    const st = String(s.status || '').toLowerCase();
+    if (filter === 'live' && (st === 'submitted' || st === 'terminated' || st === 'time expired' || st === 'completed')) return false;
+    if (filter === 'flagged' && (s.violations_count === 0 || st === 'terminated' || st === 'submitted' || st === 'completed')) return false;
+    if (filter === 'terminated' && st !== 'terminated') return false;
+    if (filter === 'completed' && st !== 'submitted' && st !== 'completed') return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
