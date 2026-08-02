@@ -1,0 +1,273 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Search, UserCheck, AlertCircle, ArrowRight, CheckCircle2, History, Clock, FileText, Lock, X } from 'lucide-react';
+import { Student, ExamResult, ExamStatus } from '../../types';
+import { storageService, subscribeStorage } from '../../services/storageService';
+
+interface StudentPortalProps {
+  onStartExam: (student: Student) => void;
+  onViewResult: (result: ExamResult) => void;
+}
+
+export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onViewResult }) => {
+  const navigate = useNavigate();
+  const [studentIdInput, setStudentIdInput] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [foundStudent, setFoundStudent] = useState<Student | null>(null);
+  const [existingResult, setExistingResult] = useState<ExamResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Live Exam Permission & Duration state
+  const [examStatus, setExamStatus] = useState<ExamStatus>(() => storageService.getExamStatus());
+  const [examDuration, setExamDuration] = useState<number>(() => storageService.getExamDuration());
+
+  useEffect(() => {
+    const updateSettings = () => {
+      setExamStatus(storageService.getExamStatus());
+      setExamDuration(storageService.getExamDuration());
+    };
+
+    const unsubscribe = subscribeStorage(updateSettings);
+    return () => unsubscribe();
+  }, []);
+
+  const isExamClosed = examStatus === 'closed';
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setFoundStudent(null);
+    setExistingResult(null);
+
+    const trimmed = studentIdInput.trim();
+    if (!trimmed) {
+      setErrorMsg('Please enter your Student ID.');
+      return;
+    }
+
+    const student = storageService.findStudentById(trimmed);
+
+    if (student) {
+      setFoundStudent(student);
+      const res = storageService.getResultForStudent(student.student_id);
+      if (res) {
+        setExistingResult(res);
+      }
+      setShowModal(true);
+    } else {
+      setErrorMsg(`No student found with ID "${trimmed}". Please check and try again.`);
+    }
+  };
+
+  return (
+    <div className="max-w-lg mx-auto px-4 py-6 sm:py-12">
+      {/* Search Header Card */}
+      <div className="bg-zinc-900/60 backdrop-blur-xl rounded-2xl sm:rounded-3xl border border-zinc-800/80 p-5 sm:p-8 shadow-2xl relative overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-40 h-40 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="flex items-center gap-3 mb-5 sm:mb-6">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-lg shadow-blue-500/20 shrink-0">
+            <UserCheck className="w-5 h-5 sm:w-6 sm:h-6" />
+          </div>
+          <div>
+            <h2 className="text-lg sm:text-2xl font-bold text-zinc-100 tracking-tight leading-snug">Student Identity Lookup</h2>
+            <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">Enter your assigned University Student ID to proceed</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSearch} className="space-y-4">
+          <div>
+            <label htmlFor="student-id-input" className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
+              Student ID Number
+            </label>
+            <div className="relative">
+              <input
+                id="student-id-input"
+                type="text"
+                inputMode="numeric"
+                value={studentIdInput}
+                onChange={(e) => {
+                  setStudentIdInput(e.target.value);
+                  if (errorMsg) setErrorMsg('');
+                }}
+                placeholder="e.g. 2025200000117"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                /* font-size 16px prevents iOS auto-zoom on focus */
+                className="w-full pl-11 pr-4 bg-zinc-950/80 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono tracking-wide"
+                style={{ fontSize: '16px', paddingTop: '14px', paddingBottom: '14px' }}
+              />
+              <Search className="w-5 h-5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            id="verify-student-btn"
+            className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+            style={{ paddingTop: '15px', paddingBottom: '15px' }}
+          >
+            Verify Identity &amp; Search <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
+
+        {/* Error Feedback inline below search form */}
+        {errorMsg && (
+          <div className="mt-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-200 text-sm flex items-start gap-3 animate-in fade-in">
+            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">Verification Failed</p>
+              <p className="text-xs text-rose-300/80 mt-0.5">{errorMsg}</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Global Exam Closed Warning Banner */}
+      {isExamClosed && (
+        <div className="mt-4 p-4 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-sm flex items-start gap-3 animate-in fade-in">
+          <Lock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-amber-300">Exam Portal Closed</p>
+            <p className="text-xs text-amber-200/90 mt-0.5 leading-relaxed font-medium">
+              The exam has not started yet. Please wait for the administrator.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up Modal for Student Verification & Exam Start */}
+      {showModal && foundStudent && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in">
+          {/* Backdrop tap to close */}
+          <div className="absolute inset-0" onClick={() => setShowModal(false)} />
+
+          {/* Centered Modal */}
+          <div className="relative bg-zinc-900 border border-zinc-800 rounded-3xl w-full sm:max-w-lg p-5 sm:p-7 shadow-2xl space-y-4 animate-slide-up max-h-[90vh] overflow-y-auto scrollbar-hidden">
+
+            {/* Modal Close Button */}
+            <button
+              onClick={() => setShowModal(false)}
+              className="absolute top-4 right-4 p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-xl transition-colors cursor-pointer"
+              title="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3 pr-8">
+              <div className="flex items-center gap-2 text-xs font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Identity Verified
+              </div>
+              <span className="text-xs text-zinc-400 font-mono">ID: {foundStudent.student_id}</span>
+            </div>
+
+            {/* Student Info */}
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs text-zinc-500 font-medium uppercase tracking-wider">Student Name</p>
+                <p className="text-2xl font-extrabold text-zinc-100 mt-0.5 leading-tight">{foundStudent.name}</p>
+              </div>
+
+              <div className="bg-zinc-950/70 p-3.5 rounded-xl border border-zinc-800/80 text-xs">
+                <p className="text-zinc-500 font-medium uppercase tracking-wider text-[10px]">Enrolled Course</p>
+                <p className="font-semibold text-zinc-200 text-sm mt-0.5 leading-tight">{foundStudent.course}</p>
+              </div>
+
+              {/* Exam Parameters */}
+              <div className="bg-blue-950/40 border border-blue-500/30 p-3.5 rounded-xl space-y-2 text-xs">
+                <h4 className="font-bold text-blue-200 flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-blue-400" /> Exam Info
+                </h4>
+                <div className="grid grid-cols-2 gap-2 text-zinc-300">
+                  <div className="flex items-center gap-2 bg-zinc-900/60 p-2.5 rounded-xl border border-zinc-800">
+                    <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div>
+                      <p className="text-[10px] text-zinc-500 font-medium">Time Limit</p>
+                      <p className="font-bold text-amber-300">{examDuration} Minutes</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 bg-zinc-900/60 p-2.5 rounded-xl border border-zinc-800">
+                    <FileText className="w-4 h-4 text-blue-400 shrink-0" />
+                    <div>
+                      <p className="text-[10px] text-zinc-500 font-medium">Questions</p>
+                      <p className="font-bold text-blue-300">20 × 0.5 Marks</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div>
+              {existingResult ? (
+                <div className="space-y-3">
+                  <div className="bg-amber-500/10 border border-amber-500/20 p-3.5 rounded-xl text-xs text-amber-200 flex items-start gap-3">
+                    <History className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold">Exam Already Submitted</span>
+                      <p className="text-amber-300/80 mt-0.5 leading-relaxed">
+                        You scored <strong className="font-bold text-amber-200">{existingResult.score} / {existingResult.total_possible_score}</strong> on{' '}
+                        {new Date(existingResult.submitted_at).toLocaleDateString()} at{' '}
+                        {new Date(existingResult.submitted_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setShowModal(false);
+                      onViewResult(existingResult);
+                      navigate('/result');
+                    }}
+                    className="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold rounded-xl text-sm transition-all border border-zinc-700 shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                    style={{ paddingTop: '15px', paddingBottom: '15px' }}
+                  >
+                    <History className="w-4 h-4" /> View Exam Result Breakdown
+                  </button>
+                </div>
+              ) : isExamClosed ? (
+                <div className="space-y-3">
+                  <div className="bg-amber-500/10 border border-amber-500/30 p-3.5 rounded-xl text-xs text-amber-300 flex items-start gap-3">
+                    <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold text-amber-200">Exam Portal Closed</span>
+                      <p className="text-amber-300/90 mt-0.5 leading-relaxed">
+                        The exam has not started yet. Please wait for the administrator to open the portal.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    disabled
+                    className="w-full bg-zinc-800 text-zinc-500 font-bold rounded-xl text-sm cursor-not-allowed border border-zinc-700/50 flex items-center justify-center gap-2"
+                    style={{ paddingTop: '15px', paddingBottom: '15px' }}
+                  >
+                    <Lock className="w-4 h-4" /> Start Exam Locked
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => {
+                    setShowModal(false);
+                    onStartExam(foundStudent);
+                    navigate('/exam');
+                  }}
+                  id="start-exam-btn"
+                  className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                  style={{ paddingTop: '15px', paddingBottom: '15px' }}
+                >
+                  {storageService.getActiveSessions().some((s) => s.student_id === foundStudent.student_id && s.status !== 'Submitted' && s.status !== 'Terminated')
+                    ? 'Resume Ongoing Exam'
+                    : `Start Exam Now (${examDuration} Mins)`}{' '}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
