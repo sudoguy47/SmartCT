@@ -10,6 +10,7 @@ import { AdminLogin } from './components/admin/AdminLogin';
 import { AdminDashboardLayout } from './components/admin/AdminDashboardLayout';
 import { Student, Question, ExamResult } from './types';
 import { storageService, subscribeStorage } from './services/storageService';
+import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 
 export default function App() {
   const navigate = useNavigate();
@@ -72,6 +73,9 @@ export default function App() {
   };
 
   const handleAdminLogout = () => {
+    if (isSupabaseConfigured() && supabase) {
+      supabase.auth.signOut().catch(() => {});
+    }
     setAdminLoggedIn(false);
     showToast('info', 'Admin logged out.');
   };
