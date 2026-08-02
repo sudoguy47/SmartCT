@@ -1421,11 +1421,22 @@ export const storageService = {
     }
 
     try {
-      const { error, count } = await supabase.from('students').select('*', { count: 'exact', head: true });
-      if (error) {
+      const rawKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+      if (rawKey && !rawKey.startsWith('eyJ')) {
         return {
           success: false,
-          message: `Connection failed: ${error.message} (Code: ${error.code || 'UNKNOWN'})`,
+          message: 'Invalid API key format: Your VITE_SUPABASE_ANON_KEY must be the "anon" "public" key from your Supabase Dashboard (starts with "eyJ..."). Please check your Vercel Environment Variables.',
+        };
+      }
+
+      const { error, count } = await supabase.from('students').select('*', { count: 'exact', head: true });
+      if (error) {
+        const isApiKeyErr = error.message?.toLowerCase().includes('api key') || error.message?.toLowerCase().includes('jws');
+        return {
+          success: false,
+          message: isApiKeyErr
+            ? 'Invalid API Key: Please copy your real "anon" "public" key (starts with "eyJ...") from your Supabase Project Settings -> API.'
+            : `Connection failed: ${error.message} (Code: ${error.code || 'UNKNOWN'})`,
           details: error,
         };
       }
