@@ -76,8 +76,9 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
           </h2>
           <p className="text-xs text-zinc-400 font-mono leading-relaxed">
             ID: {result.student_id}<br className="sm:hidden" />
-            <span className="hidden sm:inline"> | </span>Roll: {result.roll}<br className="sm:hidden" />
+            <span className="hidden sm:inline"> | </span>Batch: {result.roll}<br className="sm:hidden" />
             <span className="hidden sm:inline"> | </span>{result.course}
+
           </p>
         </div>
 

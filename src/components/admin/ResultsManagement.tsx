@@ -103,7 +103,7 @@ export const ResultsManagement: React.FC<ResultsManagementProps> = ({ results, o
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search results by Student Name, ID, or Roll..."
+            placeholder="Search results by Student Name, ID, or Batch..."
             className="w-full pl-9 pr-4 py-2.5 border border-zinc-800 rounded-xl bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
@@ -118,7 +118,7 @@ export const ResultsManagement: React.FC<ResultsManagementProps> = ({ results, o
               <tr>
                 <th className="py-3.5 px-4">Student ID</th>
                 <th className="py-3.5 px-4">Student Name</th>
-                <th className="py-3.5 px-4">Roll No.</th>
+                <th className="py-3.5 px-4">Batch No.</th>
                 <th className="py-3.5 px-4">Course</th>
                 <th className="py-3.5 px-4">Score</th>
                 <th className="py-3.5 px-4">Submission Time</th>
@@ -199,7 +199,7 @@ export const ResultsManagement: React.FC<ResultsManagementProps> = ({ results, o
                 </span>
                 <h3 className="text-xl font-bold text-zinc-100 mt-1">{selectedResult.student_name}</h3>
                 <p className="text-xs text-zinc-400 font-mono mt-0.5">
-                  ID: {selectedResult.student_id} | Roll: {selectedResult.roll} | Course: {selectedResult.course}
+                  ID: {selectedResult.student_id} | Batch: {selectedResult.roll} | Course: {selectedResult.course}
                 </p>
               </div>
 

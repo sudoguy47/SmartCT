@@ -162,7 +162,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by Name, Student ID, Roll, or Course..."
+            placeholder="Search by Name, Student ID, Batch, or Course..."
             className="w-full pl-9 pr-4 py-2.5 border border-zinc-800 rounded-xl bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
@@ -213,7 +213,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
               <tr>
                 <th className="py-3.5 px-4">Student ID</th>
                 <th className="py-3.5 px-4">Name</th>
-                <th className="py-3.5 px-4">Batch</th>
+                <th className="py-3.5 px-4">Batch Number</th>
                 <th className="py-3.5 px-4">Program</th>
                 <th className="py-3.5 px-4">Exam Status</th>
                 <th className="py-3.5 px-4 text-right">Actions</th>
@@ -261,11 +261,21 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
         </div>
       </div>
 
-      {/* Single Add Student Modal */}
+      {/* Add Single Student Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
-            <h3 className="text-base font-bold text-zinc-100">Add Individual Student</h3>
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                <Plus className="w-4 h-4 text-blue-400" /> Add New Enrolled Student
+              </h3>
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="text-zinc-500 hover:text-zinc-300 text-xs font-bold"
+              >
+                Cancel
+              </button>
+            </div>
 
             <form onSubmit={handleAddSingleStudent} className="space-y-3.5 text-xs">
               <div>
@@ -281,24 +291,24 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-zinc-300 mb-1">Full Name *</label>
+                <label className="block font-semibold text-zinc-300 mb-1">Student Full Name *</label>
                 <input
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Samuel Green"
+                  placeholder="e.g. SREYAS KUMAR CHOWHAN"
                   required
                   className="w-full p-3 border border-zinc-800 rounded-xl bg-zinc-950 text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-zinc-300 mb-1">Batch / Roll Number</label>
+                <label className="block font-semibold text-zinc-300 mb-1">Batch Number</label>
                 <input
                   type="text"
                   value={newRoll}
                   onChange={(e) => setNewRoll(e.target.value)}
-                  placeholder="e.g. 2024-2026 or 115"
+                  placeholder="e.g. 71"
                   className="w-full p-3 border border-zinc-800 rounded-xl bg-zinc-950 font-mono text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>

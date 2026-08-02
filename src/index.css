@@ -92,6 +92,24 @@
   to { opacity: 1; }
 }
 
+
 .animate-fade-in {
   animation: fadeIn 0.18s ease forwards;
 }
+
+/* Anti-cheat CSS protections: Disable text selection and printing */
+.no-select {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+@media print {
+  body {
+    display: none !important;
+  }
+}
+

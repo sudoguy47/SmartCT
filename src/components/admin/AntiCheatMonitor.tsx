@@ -300,7 +300,7 @@ export const AntiCheatMonitor: React.FC<AntiCheatMonitorProps> = ({ showToast })
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
-              placeholder="Search student ID, name, roll..."
+              placeholder="Search student ID, name, batch..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500 w-44 sm:w-56"

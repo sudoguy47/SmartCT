@@ -164,7 +164,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             {/* Search Input for 40+ students */}
             <input
               type="text"
-              placeholder="Search by Name, ID, Roll..."
+              placeholder="Search by Name, ID, Batch..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500 w-44 sm:w-56"
@@ -208,7 +208,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 <tr>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3">Student Name</th>
-                  <th className="py-2.5 px-3">ID / Roll</th>
+                  <th className="py-2.5 px-3">ID / Batch</th>
                   <th className="py-2.5 px-3">Course</th>
                   <th className="py-2.5 px-3">Started At</th>
                   <th className="py-2.5 px-3">Warnings</th>
@@ -332,7 +332,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <thead className="bg-zinc-950/80 text-zinc-400 font-semibold border-b border-zinc-800">
                 <tr>
                   <th className="py-3.5 px-4">Student Name</th>
-                  <th className="py-3.5 px-4">Batch / Roll</th>
+                  <th className="py-3.5 px-4">Batch No.</th>
+
                   <th className="py-3.5 px-4">Program</th>
                   <th className="py-3.5 px-4">Score</th>
                   <th className="py-3.5 px-4">Correct / Wrong</th>

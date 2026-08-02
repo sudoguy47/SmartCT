@@ -79,7 +79,9 @@ export type AntiCheatEventType =
   | 'WINDOW_FOCUS'
   | 'FULLSCREEN_EXIT'
   | 'FORCE_TERMINATED'
-  | 'EXAM_SUBMITTED';
+  | 'EXAM_SUBMITTED'
+  | 'COPY_PASTE_ATTEMPT'
+  | 'SCREENSHOT_ATTEMPT';
 
 export interface AntiCheatLog {
   id?: string;

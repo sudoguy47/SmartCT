@@ -197,11 +197,88 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
       }
     };
 
+    // Copy, Cut, Paste and Context Menu Prevention
+    const handleCopyCutPaste = (e: Event) => {
+      e.preventDefault();
+      processViolation('COPY_PASTE_ATTEMPT', `Copy/Cut/Paste action blocked (${e.type})`);
+      setWarningMessage('Copying, cutting, and pasting are strictly disabled during the examination.');
+      setShowWarningModal(true);
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
+    // Screenshot & Shortcut Prevention (PrintScreen, Ctrl+P, Ctrl+C/V/X, Win+Shift+S, F12)
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isCmdOrCtrl = e.ctrlKey || e.metaKey;
+      const key = e.key ? e.key.toLowerCase() : '';
+
+      // Block PrintScreen key
+      if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
+        e.preventDefault();
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText('').catch(() => {});
+        }
+        processViolation('SCREENSHOT_ATTEMPT', 'PrintScreen key pressed');
+        setWarningMessage('Screenshots are strictly prohibited during the examination.');
+        setShowWarningModal(true);
+        return;
+      }
+
+      // Block Ctrl+P / Cmd+P (Print)
+      if (isCmdOrCtrl && key === 'p') {
+        e.preventDefault();
+        processViolation('SCREENSHOT_ATTEMPT', 'Print shortcut (Ctrl/Cmd+P) blocked');
+        setWarningMessage('Printing exam materials is disabled.');
+        setShowWarningModal(true);
+        return;
+      }
+
+      // Block Copy/Paste/Cut/SelectAll shortcuts (Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+U, Ctrl+S)
+      if (isCmdOrCtrl && (key === 'c' || key === 'v' || key === 'x' || key === 'a' || key === 'u' || key === 's')) {
+        e.preventDefault();
+        processViolation('COPY_PASTE_ATTEMPT', `Keyboard shortcut blocked (Ctrl/Cmd+${key.toUpperCase()})`);
+        setWarningMessage('Keyboard shortcuts for copying, pasting, or saving are disabled.');
+        setShowWarningModal(true);
+        return;
+      }
+
+      // Block Screenshot & DevTools shortcuts (Win+Shift+S, Cmd+Shift+3/4/5, Ctrl+Shift+S/I/J, F12)
+      if (
+        (isCmdOrCtrl && e.shiftKey && (key === 's' || key === 'i' || key === 'j')) ||
+        (e.metaKey && e.shiftKey && (key === '3' || key === '4' || key === '5')) ||
+        e.key === 'F12'
+      ) {
+        e.preventDefault();
+        processViolation('SCREENSHOT_ATTEMPT', 'Screenshot/Inspect shortcut blocked');
+        setWarningMessage('Screenshot and Developer Tool shortcuts are disabled.');
+        setShowWarningModal(true);
+        return;
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
+        e.preventDefault();
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText('').catch(() => {});
+        }
+      }
+    };
+
     window.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     window.addEventListener('beforeunload', handleBeforeUnload);
+
+    window.addEventListener('copy', handleCopyCutPaste);
+    window.addEventListener('cut', handleCopyCutPaste);
+    window.addEventListener('paste', handleCopyCutPaste);
+    window.addEventListener('contextmenu', handleContextMenu);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
 
     return () => {
       window.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -209,8 +286,16 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
       window.removeEventListener('focus', handleWindowFocus);
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+
+      window.removeEventListener('copy', handleCopyCutPaste);
+      window.removeEventListener('cut', handleCopyCutPaste);
+      window.removeEventListener('paste', handleCopyCutPaste);
+      window.removeEventListener('contextmenu', handleContextMenu);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
     };
   }, [student]);
+
 
   // Listen for Admin Stop/Terminate Commands
   useEffect(() => {
@@ -320,7 +405,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
 
   return (
     /* Add pb-24 to avoid content being hidden behind the fixed bottom bar */
-    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3 sm:py-5 pb-24 lg:pb-6">
+    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3 sm:py-5 pb-24 lg:pb-6 select-none no-select">
 
       {/* ─── Compact Sticky Header ─── */}
       <div className="bg-zinc-900/95 backdrop-blur-xl rounded-2xl border border-zinc-800/80 px-3 py-2.5 sm:px-5 sm:py-3 shadow-2xl mb-3 sticky top-14 z-30 flex items-center justify-between gap-2">
