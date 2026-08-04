@@ -19,6 +19,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'pending'>('all');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
   const [studentToDelete, setStudentToDelete] = useState<{ id: string; name: string; student_id: string } | null>(null);
@@ -107,6 +108,13 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
     onRefreshData();
   };
 
+  const confirmDeleteAll = () => {
+    storageService.deleteAllStudents();
+    showToast('info', 'All students deleted successfully.');
+    setShowDeleteAllModal(false);
+    onRefreshData();
+  };
+
   return (
     <div className="space-y-6">
       {/* Header and Controls */}
@@ -151,6 +159,15 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
             className="text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-blue-600/25 flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Add Student
+          </button>
+
+          <button
+            onClick={() => setShowDeleteAllModal(true)}
+            disabled={students.length === 0}
+            className="text-xs font-bold bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/20 px-3.5 py-2.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-rose-600/10"
+            title="Delete all enrolled students"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Delete All Students
           </button>
         </div>
       </div>
@@ -429,6 +446,42 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
                 className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/25 transition-all cursor-pointer"
               >
                 Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete All Students Confirmation Modal */}
+      {showDeleteAllModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center font-bold mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+
+            <div className="text-center space-y-1">
+              <h3 className="text-lg font-bold text-zinc-100">Delete All Enrolled Students?</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Are you sure you want to delete all <strong className="text-zinc-200">{students.length}</strong> student records?
+                This action will remove all enrolled students from the system and cannot be undone.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteAllModal(false)}
+                className="flex-1 py-2.5 border border-zinc-800 text-zinc-300 font-semibold text-xs rounded-xl hover:bg-zinc-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteAll}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/25 transition-all cursor-pointer"
+              >
+                Confirm Delete All
               </button>
             </div>
           </div>

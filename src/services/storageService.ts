@@ -552,6 +552,16 @@ export const storageService = {
     }
   },
 
+  deleteAllStudents() {
+    this.saveStudents([]);
+
+    if (isSupabaseConfigured() && supabase) {
+      supabase.from('students').delete().neq('id', '').then(({ error }) => {
+        if (error) console.error('Supabase deleteAllStudents error:', error);
+      });
+    }
+  },
+
   findStudentById(studentId: string): Student | undefined {
     const clean = studentId.trim().toLowerCase();
     const students = this.getStudents();
