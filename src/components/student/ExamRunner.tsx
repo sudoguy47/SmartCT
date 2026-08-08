@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Clock, AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Send, ShieldAlert, XOctagon } from 'lucide-react';
+import { Clock, AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Send, ShieldAlert, XOctagon, Maximize2 } from 'lucide-react';
 import { Student, ExamQuestionState, ExamResult } from '../../types';
 import { generateExamSession, gradeExam } from '../../utils/examUtils';
 import { storageService, subscribeStorage } from '../../services/storageService';
+import { requestFullscreenMode, checkIsFullscreen } from '../../utils/fullscreenUtils';
 
 interface ExamRunnerProps {
   student: Student;
@@ -24,6 +25,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
   const [isTerminated, setIsTerminated] = useState(false);
   const [terminationReason, setTerminationReason] = useState('');
   const [isTimeExpired, setIsTimeExpired] = useState(false);
+  const [isFullscreenState, setIsFullscreenState] = useState<boolean>(() => checkIsFullscreen());
 
   // Stable refs — always hold the latest values so event-driven closures never go stale
   const hasAutoSubmittedRef = useRef(false);
@@ -118,9 +120,11 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
   }, [student]);
 
   // Anti-Cheating Event Detection Engine
+  const wasFullscreenRef = useRef<boolean>(checkIsFullscreen());
+
   useEffect(() => {
     let lastFocusEventTime = 0;
-    let wasFullscreen = false;
+    wasFullscreenRef.current = checkIsFullscreen();
 
     const processViolation = (type: any, customMsg?: string) => {
       if (hasAutoSubmittedRef.current || isFinishedRef.current) return;
@@ -146,10 +150,22 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
       } else if (isWarningEvent) {
         const modeNotice =
           acMode === 'auto'
-            ? `(Warning ${newCount} of 3). Switching tabs 3 times will result in automatic exam termination.`
+            ? `(Warning ${newCount} of 3). Switching tabs or exiting fullscreen 3 times will result in automatic exam termination.`
             : `(Warning #${newCount} - Manual Monitoring Mode). This violation has been logged and reported to the Exam Administrator in real-time.`;
-        setWarningMessage(`Tab switch or focus loss detected! ${modeNotice}`);
+        setWarningMessage(`Tab switch or fullscreen exit detected! ${modeNotice}`);
         setShowWarningModal(true);
+      }
+    };
+
+    const checkFullscreenState = () => {
+      const isFullscreen = checkIsFullscreen();
+      setIsFullscreenState(isFullscreen);
+
+      if (isFullscreen) {
+        wasFullscreenRef.current = true;
+      } else if (wasFullscreenRef.current) {
+        wasFullscreenRef.current = false;
+        processViolation('FULLSCREEN_EXIT', 'Fullscreen mode exited by student');
       }
     };
 
@@ -177,16 +193,16 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
     };
 
     const handleFullscreenChange = () => {
-      const isFullscreen = !!(
-        document.fullscreenElement ||
-        (document as any).webkitFullscreenElement ||
-        (document as any).mozFullScreenElement
-      );
-      if (isFullscreen) {
-        wasFullscreen = true;
-      } else if (wasFullscreen) {
-        wasFullscreen = false;
-        processViolation('FULLSCREEN_EXIT', 'Fullscreen mode exited by student');
+      checkFullscreenState();
+    };
+
+    const handleResize = () => {
+      checkFullscreenState();
+    };
+
+    const handlePageHide = () => {
+      if (!document.hidden) {
+        processViolation('WINDOW_BLUR', 'Page hidden or app backgrounded');
       }
     };
 
@@ -267,10 +283,20 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
       }
     };
 
+    // Attach listeners across desktop and mobile browsers (standard & WebKit)
     window.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('pagehide', handlePageHide);
+
     document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    document.addEventListener('mozfullscreenchange', handleFullscreenChange);
+    document.addEventListener('MSFullscreenChange', handleFullscreenChange);
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+
     window.addEventListener('beforeunload', handleBeforeUnload);
 
     window.addEventListener('copy', handleCopyCutPaste);
@@ -280,11 +306,27 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
 
+    // 1-second fallback poller to reliably detect fullscreen exit on mobile webviews/browsers
+    const poller = setInterval(() => {
+      checkFullscreenState();
+    }, 1000);
+
     return () => {
+      clearInterval(poller);
+
       window.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('pagehide', handlePageHide);
+
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('MSFullscreenChange', handleFullscreenChange);
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+
       window.removeEventListener('beforeunload', handleBeforeUnload);
 
       window.removeEventListener('copy', handleCopyCutPaste);
@@ -428,18 +470,55 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
           </p>
         </div>
 
-        {/* Right: Timer */}
-        <div
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono font-bold shrink-0 transition-all ${
-            isTimeCritical
-              ? 'bg-rose-500/10 border-rose-500/30 text-rose-300 animate-pulse'
-              : 'bg-zinc-950/80 border-zinc-800 text-blue-400'
-          }`}
-        >
-          <Clock className={`w-3.5 h-3.5 ${isTimeCritical ? 'text-rose-400' : 'text-blue-400'}`} />
-          <span className="text-sm sm:text-base tabular-nums">{formattedTime}</span>
+        {/* Right: Fullscreen control & Timer */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="runner-force-fullscreen-btn"
+            onClick={async () => {
+              await requestFullscreenMode();
+            }}
+            className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              isFullscreenState
+                ? 'bg-zinc-950/80 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                : 'bg-purple-600/20 border-purple-500/40 text-purple-300 hover:bg-purple-600/30 animate-pulse'
+            }`}
+            title={isFullscreenState ? 'Fullscreen Mode Active' : 'Click to Force Fullscreen'}
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{isFullscreenState ? 'Fullscreen' : 'Force Fullscreen'}</span>
+          </button>
+
+          <div
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono font-bold shrink-0 transition-all ${
+              isTimeCritical
+                ? 'bg-rose-500/10 border-rose-500/30 text-rose-300 animate-pulse'
+                : 'bg-zinc-950/80 border-zinc-800 text-blue-400'
+            }`}
+          >
+            <Clock className={`w-3.5 h-3.5 ${isTimeCritical ? 'text-rose-400' : 'text-blue-400'}`} />
+            <span className="text-sm sm:text-base tabular-nums">{formattedTime}</span>
+          </div>
         </div>
       </div>
+
+      {/* Fullscreen Warning Banner if exited */}
+      {!isFullscreenState && !isFinishedRef.current && (
+        <div className="mb-3 p-3 bg-amber-500/15 border border-amber-500/30 rounded-2xl text-amber-200 text-xs flex items-center justify-between gap-3 animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span><strong>Fullscreen Inactive:</strong> Please re-enter fullscreen mode to prevent security violations.</span>
+          </div>
+          <button
+            onClick={async () => {
+              await requestFullscreenMode();
+            }}
+            className="bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shrink-0 cursor-pointer shadow-md"
+          >
+            <Maximize2 className="w-3.5 h-3.5" /> Force Full Screen
+          </button>
+        </div>
+      )}
 
       {/* ─── Mobile: Horizontal Question Navigator ─── */}
       <div className="lg:hidden mb-3">
@@ -761,10 +840,16 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
             </div>
 
             <button
-              onClick={() => setShowWarningModal(false)}
-              className="w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs rounded-xl transition-all shadow-lg shadow-amber-500/25 cursor-pointer uppercase tracking-wider"
+              onClick={async () => {
+                if (!checkIsFullscreen()) {
+                  await requestFullscreenMode();
+                }
+                setShowWarningModal(false);
+              }}
+              className="w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs rounded-xl transition-all shadow-lg shadow-amber-500/25 cursor-pointer uppercase tracking-wider flex items-center justify-center gap-2"
             >
-              I Understand &amp; Resume Exam
+              <Maximize2 className="w-4 h-4" />
+              Re-enter Full Screen &amp; Resume Exam
             </button>
           </div>
         </div>

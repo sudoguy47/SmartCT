@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, UserCheck, AlertCircle, ArrowRight, CheckCircle2, History, Clock, FileText, Lock, X } from 'lucide-react';
+import { Search, UserCheck, AlertCircle, ArrowRight, CheckCircle2, History, Clock, FileText, Lock, X, Maximize2, ShieldCheck } from 'lucide-react';
 import { Student, ExamResult, ExamStatus } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
+import { requestFullscreenMode, checkIsFullscreen } from '../../utils/fullscreenUtils';
 
 interface StudentPortalProps {
   onStartExam: (student: Student) => void;
@@ -17,6 +18,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
   const [existingResult, setExistingResult] = useState<ExamResult | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Fullscreen state
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => checkIsFullscreen());
+
   // Live Exam Permission & Duration state
   const [examStatus, setExamStatus] = useState<ExamStatus>(() => storageService.getExamStatus());
   const [examDuration, setExamDuration] = useState<number>(() => storageService.getExamDuration());
@@ -29,6 +33,24 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
 
     const unsubscribe = subscribeStorage(updateSettings);
     return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const handleFSChange = () => {
+      setIsFullscreen(checkIsFullscreen());
+    };
+
+    document.addEventListener('fullscreenchange', handleFSChange);
+    document.addEventListener('webkitfullscreenchange', handleFSChange);
+    document.addEventListener('mozfullscreenchange', handleFSChange);
+    document.addEventListener('MSFullscreenChange', handleFSChange);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFSChange);
+      document.removeEventListener('webkitfullscreenchange', handleFSChange);
+      document.removeEventListener('mozfullscreenchange', handleFSChange);
+      document.removeEventListener('MSFullscreenChange', handleFSChange);
+    };
   }, []);
 
   const isExamClosed = examStatus === 'closed';
@@ -198,6 +220,42 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                   </div>
                 </div>
               </div>
+              {/* Fullscreen & Anti-Cheat Requirement Card */}
+              <div className="bg-purple-950/30 border border-purple-500/30 p-3.5 rounded-xl space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-purple-200 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-purple-400" /> Fullscreen Protection
+                  </h4>
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
+                      isFullscreen
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${isFullscreen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                    {isFullscreen ? 'Fullscreen Active' : 'Fullscreen Required'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-purple-200/80 leading-relaxed">
+                  Full screen mode is strictly required during the exam to prevent tab switching and unauthorized access.
+                </p>
+                <button
+                  type="button"
+                  id="force-fullscreen-btn"
+                  onClick={async () => {
+                    await requestFullscreenMode();
+                  }}
+                  className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    isFullscreen
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+                      : 'bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25 active:scale-[0.98]'
+                  }`}
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  {isFullscreen ? 'Fullscreen Mode Enabled' : 'Enter Full Screen Mode'}
+                </button>
+              </div>
             </div>
 
             {/* Action Buttons */}
@@ -249,7 +307,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                 </div>
               ) : (
                 <button
-                  onClick={() => {
+                  onClick={async () => {
+                    if (!checkIsFullscreen()) {
+                      await requestFullscreenMode();
+                    }
                     setShowModal(false);
                     onStartExam(foundStudent);
                     navigate('/exam');
@@ -258,9 +319,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                   className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                   style={{ paddingTop: '15px', paddingBottom: '15px' }}
                 >
+                  <Maximize2 className="w-4 h-4" />
                   {storageService.getActiveSessions().some((s) => s.student_id === foundStudent.student_id && s.status !== 'Submitted' && s.status !== 'Terminated')
-                    ? 'Resume Ongoing Exam'
-                    : `Start Exam Now (${examDuration} Mins)`}{' '}
+                    ? 'Resume Ongoing Exam (Force Fullscreen)'
+                    : `Force Fullscreen & Start Exam (${examDuration} Mins)`}{' '}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
