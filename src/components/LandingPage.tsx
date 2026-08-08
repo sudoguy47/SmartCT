@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { UserCheck, ShieldCheck, BookOpen, Quote, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { UserCheck, ShieldCheck, BookOpen, Quote, ChevronLeft, ChevronRight, ArrowRight, Sparkles } from 'lucide-react';
 
 const EDUCATIONAL_QUOTES = [
   {
@@ -196,21 +196,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="min-w-0 flex-1">
             <h2 className="text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">Student Exam Portal</h2>
             <p className="text-zinc-400 text-sm mt-1 leading-relaxed">
-              Enter your Student ID to verify enrollment, begin your exam, and receive instant results.
+              Enter your Student ID to verify enrollment, begin your exam, or launch instant demo mode with random data.
             </p>
           </div>
         </div>
 
-        <div className="mt-6">
-          <Link
-            to="/student"
-            id="student-portal-btn"
-            className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold py-4 px-5 rounded-xl sm:rounded-2xl text-sm sm:text-base transition-all shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-          >
-            Take Student Exam <ArrowRight className="w-4 h-4" />
-          </Link>
-          <p className="text-center text-xs text-zinc-500 mt-3">
+        <div className="mt-6 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Link
+              to="/student"
+              id="student-portal-btn"
+              className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl sm:rounded-2xl text-sm transition-all shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+            >
+              Take Student Exam <ArrowRight className="w-4 h-4" />
+            </Link>
+
+            <Link
+              to="/student?demo=true"
+              id="try-demo-btn"
+              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:from-amber-700 active:to-amber-600 text-zinc-950 font-black py-3.5 px-4 rounded-xl sm:rounded-2xl text-sm transition-all shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+            >
+              <Sparkles className="w-4 h-4 text-zinc-950 fill-zinc-950" />
+              <span>Try Demo (Random Data)</span>
+            </Link>
+          </div>
+
+          <p className="text-center text-xs text-zinc-500 pt-1">
             Sample Student ID: <code className="bg-zinc-800/80 border border-zinc-700/50 px-1.5 py-0.5 rounded-md text-zinc-300 font-mono text-[11px]">2025200000117</code>
+            <span className="mx-1 text-zinc-600">•</span>
+            <span className="text-amber-400 font-medium">Try Demo</span> requires no ID!
           </p>
         </div>
       </div>

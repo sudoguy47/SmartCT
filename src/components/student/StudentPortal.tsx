@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Search, UserCheck, AlertCircle, ArrowRight, CheckCircle2, History, Clock, FileText, Lock, X, Maximize2, ShieldCheck } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Search, UserCheck, AlertCircle, ArrowRight, CheckCircle2, History, Clock, FileText, Lock, X, Maximize2, ShieldCheck, Sparkles, RefreshCw } from 'lucide-react';
 import { Student, ExamResult, ExamStatus } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
 import { requestFullscreenMode, checkIsFullscreen } from '../../utils/fullscreenUtils';
+import { createAndSaveDemoStudent } from '../../utils/demoUtils';
 
 interface StudentPortalProps {
   onStartExam: (student: Student) => void;
@@ -12,6 +13,7 @@ interface StudentPortalProps {
 
 export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onViewResult }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [studentIdInput, setStudentIdInput] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [foundStudent, setFoundStudent] = useState<Student | null>(null);
@@ -24,6 +26,21 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
   // Live Exam Permission & Duration state
   const [examStatus, setExamStatus] = useState<ExamStatus>(() => storageService.getExamStatus());
   const [examDuration, setExamDuration] = useState<number>(() => storageService.getExamDuration());
+
+  const handleLaunchDemo = () => {
+    setErrorMsg('');
+    const demoStudent = createAndSaveDemoStudent();
+    setFoundStudent(demoStudent);
+    setExistingResult(null);
+    setShowModal(true);
+  };
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.search);
+    if (searchParams.get('demo') === 'true') {
+      handleLaunchDemo();
+    }
+  }, [location.search]);
 
   useEffect(() => {
     const updateSettings = () => {
@@ -93,7 +110,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
           </div>
           <div>
             <h2 className="text-lg sm:text-2xl font-bold text-zinc-100 tracking-tight leading-snug">Student Identity Lookup</h2>
-            <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">Enter your assigned University Student ID to proceed</p>
+            <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">Enter your assigned University Student ID or launch Instant Demo</p>
           </div>
         </div>
 
@@ -125,14 +142,27 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
             </div>
           </div>
 
-          <button
-            type="submit"
-            id="verify-student-btn"
-            className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-            style={{ paddingTop: '15px', paddingBottom: '15px' }}
-          >
-            Verify Identity &amp; Search <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="submit"
+              id="verify-student-btn"
+              className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+              style={{ paddingTop: '14px', paddingBottom: '14px' }}
+            >
+              Verify Identity <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              id="instant-demo-btn"
+              onClick={handleLaunchDemo}
+              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black rounded-xl text-sm transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+              style={{ paddingTop: '14px', paddingBottom: '14px' }}
+            >
+              <Sparkles className="w-4 h-4 text-zinc-950 fill-zinc-950" />
+              <span>Try Instant Demo</span>
+            </button>
+          </div>
         </form>
 
         {/* Error Feedback inline below search form */}
@@ -180,17 +210,40 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
 
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3 pr-8">
-              <div className="flex items-center gap-2 text-xs font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Identity Verified
-              </div>
+              {foundStudent.student_id.startsWith('DEMO-') ? (
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-3 py-1 rounded-full animate-pulse">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400 fill-amber-400" /> Random Demo Profile
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-xs font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Identity Verified
+                </div>
+              )}
               <span className="text-xs text-zinc-400 font-mono">ID: {foundStudent.student_id}</span>
             </div>
 
             {/* Student Info */}
             <div className="space-y-3">
-              <div>
-                <p className="text-xs text-zinc-500 font-medium uppercase tracking-wider">Student Name</p>
-                <p className="text-2xl font-extrabold text-zinc-100 mt-0.5 leading-tight">{foundStudent.name}</p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs text-zinc-500 font-medium uppercase tracking-wider">Student Name</p>
+                  <p className="text-2xl font-extrabold text-zinc-100 mt-0.5 leading-tight">{foundStudent.name}</p>
+                </div>
+                {foundStudent.student_id.startsWith('DEMO-') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextDemo = createAndSaveDemoStudent();
+                      setFoundStudent(nextDemo);
+                      setExistingResult(null);
+                    }}
+                    className="flex items-center gap-1.5 text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-3 py-2 rounded-xl hover:bg-amber-500/20 active:scale-[0.97] transition-all cursor-pointer shrink-0 mt-1"
+                    title="Generate another random student"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Shuffle Demo</span>
+                  </button>
+                )}
               </div>
 
               <div className="bg-zinc-950/70 p-3.5 rounded-xl border border-zinc-800/80 text-xs">
@@ -219,42 +272,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                     </div>
                   </div>
                 </div>
-              </div>
-              {/* Fullscreen & Anti-Cheat Requirement Card */}
-              <div className="bg-purple-950/30 border border-purple-500/30 p-3.5 rounded-xl space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-purple-200 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-purple-400" /> Fullscreen Protection
-                  </h4>
-                  <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
-                      isFullscreen
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                    }`}
-                  >
-                    <span className={`w-2 h-2 rounded-full ${isFullscreen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-                    {isFullscreen ? 'Fullscreen Active' : 'Fullscreen Required'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-purple-200/80 leading-relaxed">
-                  Full screen mode is strictly required during the exam to prevent tab switching and unauthorized access.
-                </p>
-                <button
-                  type="button"
-                  id="force-fullscreen-btn"
-                  onClick={async () => {
-                    await requestFullscreenMode();
-                  }}
-                  className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    isFullscreen
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
-                      : 'bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25 active:scale-[0.98]'
-                  }`}
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  {isFullscreen ? 'Fullscreen Mode Enabled' : 'Enter Full Screen Mode'}
-                </button>
               </div>
             </div>
 
@@ -319,10 +336,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                   className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                   style={{ paddingTop: '15px', paddingBottom: '15px' }}
                 >
-                  <Maximize2 className="w-4 h-4" />
                   {storageService.getActiveSessions().some((s) => s.student_id === foundStudent.student_id && s.status !== 'Submitted' && s.status !== 'Terminated')
-                    ? 'Resume Ongoing Exam (Force Fullscreen)'
-                    : `Force Fullscreen & Start Exam (${examDuration} Mins)`}{' '}
+                    ? 'Resume Ongoing Exam'
+                    : `Start Exam (${examDuration} Mins)`}{' '}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}

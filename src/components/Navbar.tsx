@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { GraduationCap, ShieldCheck, LogOut, ArrowLeft } from 'lucide-react';
+import { GraduationCap, ShieldCheck, LogOut, ArrowLeft, Sparkles } from 'lucide-react';
 
 interface NavbarProps {
   adminLoggedIn: boolean;
@@ -45,6 +45,19 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+
+          {/* Try Demo Action Button on Header */}
+          {!isExam && (
+            <Link
+              to="/student?demo=true"
+              id="nav-try-demo-btn"
+              className="h-9 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/30 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-[0.98]"
+              title="Try Instant Demo Exam with Random Data"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+              <span>Try Demo</span>
+            </Link>
+          )}
 
           {/* Student name pill during exam */}
           {isExam && studentName && (

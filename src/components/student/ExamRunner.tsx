@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Clock, AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Send, ShieldAlert, XOctagon, Maximize2 } from 'lucide-react';
+import { Clock, AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Send, ShieldAlert, XOctagon, Maximize2, Sparkles } from 'lucide-react';
 import { Student, ExamQuestionState, ExamResult } from '../../types';
 import { generateExamSession, gradeExam } from '../../utils/examUtils';
 import { storageService, subscribeStorage } from '../../services/storageService';
@@ -414,6 +414,24 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
     }));
   };
 
+  const handleAutoFillDemoAnswers = () => {
+    const filled: Record<string, string> = { ...userAnswers };
+    examStates.forEach((es) => {
+      const q = es.question;
+      if (q.type === 'mcq') {
+        const opts: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
+        filled[q.id] = opts[Math.floor(Math.random() * opts.length)];
+      } else if (q.type === 'fill_in_blank') {
+        if (q.accepted_answers && q.accepted_answers.length > 0) {
+          filled[q.id] = q.accepted_answers[Math.floor(Math.random() * q.accepted_answers.length)];
+        } else {
+          filled[q.id] = 'sample answer';
+        }
+      }
+    });
+    setUserAnswers(filled);
+  };
+
   const handleFinalSubmissionClick = (isAutoSubmit = false) => {
     handleFinalSubmission.current(isAutoSubmit);
   };
@@ -470,8 +488,21 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
           </p>
         </div>
 
-        {/* Right: Fullscreen control & Timer */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Fullscreen control, Auto-Fill Demo & Timer */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {student.student_id.startsWith('DEMO-') && (
+            <button
+              type="button"
+              onClick={handleAutoFillDemoAnswers}
+              className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+              title="Instantly select random answers for testing"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+              <span className="hidden sm:inline">Auto-Fill Answers</span>
+              <span className="sm:hidden">Fill</span>
+            </button>
+          )}
+
           <button
             type="button"
             id="runner-force-fullscreen-btn"

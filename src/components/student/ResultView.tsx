@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, XCircle, Award, ArrowLeft, BookOpen, Lock, Home } from 'lucide-react';
+import { CheckCircle2, XCircle, Award, ArrowLeft, BookOpen, Lock, Home, Sparkles } from 'lucide-react';
 import { ExamResult } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
 
@@ -38,6 +38,11 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
   const handleReturnHome = () => {
     onHome();
     navigate('/');
+  };
+
+  const handleTryAnotherDemo = () => {
+    onHome();
+    navigate('/student?demo=true');
   };
 
   return (
@@ -210,13 +215,23 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
 
       {/* ─── Mobile Sticky Return Home Bar (Elevated Floating Bar) ─── */}
       <div className="fixed bottom-4 left-3 right-3 z-40 bg-zinc-900/95 backdrop-blur-xl border border-zinc-800/90 rounded-2xl p-2.5 shadow-2xl max-w-lg mx-auto">
-        <button
-          onClick={handleReturnHome}
-          id="return-home-btn"
-          className="w-full max-w-lg mx-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-sm transition-all shadow-lg shadow-blue-600/30 cursor-pointer"
-        >
-          <Home className="w-4 h-4" /> Done — Return Home
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={handleReturnHome}
+            id="return-home-btn"
+            className="flex items-center justify-center gap-2 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-900 text-zinc-100 font-bold py-3 px-3 rounded-xl text-xs sm:text-sm transition-all border border-zinc-700 shadow-md cursor-pointer"
+          >
+            <Home className="w-4 h-4" /> Return Home
+          </button>
+
+          <button
+            onClick={handleTryAnotherDemo}
+            id="try-another-demo-btn"
+            className="flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black py-3 px-3 rounded-xl text-xs sm:text-sm transition-all shadow-lg shadow-amber-500/25 cursor-pointer active:scale-[0.98]"
+          >
+            <Sparkles className="w-4 h-4 text-zinc-950 fill-zinc-950" /> Try Another Demo
+          </button>
+        </div>
       </div>
     </div>
   );
