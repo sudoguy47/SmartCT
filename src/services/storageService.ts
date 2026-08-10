@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   EXAM_STATUS: 'ees_exam_status_v1',
   RESULTS_PUBLISHED: 'ees_results_published_v1',
   ANTICHEAT_MODE: 'ees_anticheat_mode_v1',
+  DEMO_EXAM_OPEN: 'ees_demo_exam_open_v1',
   AUDIT_LOGS: 'ees_global_audit_logs_v1',
 };
 
@@ -99,8 +100,17 @@ export function startSettingsAutoSync() {
             localStorage.setItem(STORAGE_KEYS.ANTICHEAT_MODE, JSON.stringify(next));
             changed = true;
           }
+        } else if (item.key === 'demo_exam_open') {
+          const raw = localStorage.getItem(STORAGE_KEYS.DEMO_EXAM_OPEN);
+          const current = raw ? JSON.parse(raw) === true : false;
+          const next = item.value === true;
+          if (current !== next) {
+            localStorage.setItem(STORAGE_KEYS.DEMO_EXAM_OPEN, JSON.stringify(next));
+            changed = true;
+          }
         }
       });
+
 
       if (changed) {
         notifyListeners();
@@ -1415,6 +1425,29 @@ export const storageService = {
       });
     }
   },
+
+  // Open Demo Exam Mode (Default: false = closed / hidden, true = open / visible)
+  getDemoExamOpen(): boolean {
+    const raw = localStorage.getItem(STORAGE_KEYS.DEMO_EXAM_OPEN);
+    if (!raw) return false;
+    try {
+      return JSON.parse(raw) === true;
+    } catch {
+      return false;
+    }
+  },
+
+  saveDemoExamOpen(open: boolean) {
+    localStorage.setItem(STORAGE_KEYS.DEMO_EXAM_OPEN, JSON.stringify(open));
+    notifyListeners();
+
+    if (isSupabaseConfigured() && supabase) {
+      supabase.from('system_settings').upsert({ key: 'demo_exam_open', value: open }).then(({ error }) => {
+        if (error) console.error('Supabase saveDemoExamOpen error:', error);
+      });
+    }
+  },
+
 
   // Live Connection Test Diagnostic Helper
   async testSupabaseConnection(): Promise<{ success: boolean; message: string; details?: any }> {

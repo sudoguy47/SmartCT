@@ -28,12 +28,17 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
   const [examDuration, setExamDuration] = useState<number>(() => storageService.getExamDuration());
 
   const handleLaunchDemo = () => {
+    if (!storageService.getDemoExamOpen()) {
+      setErrorMsg('Demo exam mode is currently closed by the administrator.');
+      return;
+    }
     setErrorMsg('');
     const demoStudent = createAndSaveDemoStudent();
     setFoundStudent(demoStudent);
     setExistingResult(null);
     setShowModal(true);
   };
+
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -110,7 +115,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
           </div>
           <div>
             <h2 className="text-lg sm:text-2xl font-bold text-zinc-100 tracking-tight leading-snug">Student Identity Lookup</h2>
-            <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">Enter your assigned University Student ID or launch Instant Demo</p>
+            <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">Enter your assigned Student ID to verify enrollment</p>
           </div>
         </div>
 
@@ -142,7 +147,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <div className="pt-1">
             <button
               type="submit"
               id="verify-student-btn"
@@ -151,19 +156,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
             >
               Verify Identity <ArrowRight className="w-4 h-4" />
             </button>
-
-            <button
-              type="button"
-              id="instant-demo-btn"
-              onClick={handleLaunchDemo}
-              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black rounded-xl text-sm transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-              style={{ paddingTop: '14px', paddingBottom: '14px' }}
-            >
-              <Sparkles className="w-4 h-4 text-zinc-950 fill-zinc-950" />
-              <span>Try Instant Demo</span>
-            </button>
           </div>
         </form>
+
 
         {/* Error Feedback inline below search form */}
         {errorMsg && (

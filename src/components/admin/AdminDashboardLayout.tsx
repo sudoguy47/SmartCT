@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LayoutDashboard, Users, HelpCircle, FileText, Settings, ShieldCheck, Menu, X, ShieldAlert, GraduationCap, MoreVertical } from 'lucide-react';
+import { LayoutDashboard, Users, HelpCircle, FileText, Settings, ShieldCheck, Menu, X, ShieldAlert, GraduationCap, MoreVertical, SlidersHorizontal } from 'lucide-react';
 import { Student, Question, ExamResult, ActiveExamSession } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
 import { DashboardOverview } from './DashboardOverview';
@@ -8,6 +8,8 @@ import { QuestionBank } from './QuestionBank';
 import { ResultsManagement } from './ResultsManagement';
 import { AntiCheatMonitor } from './AntiCheatMonitor';
 import { AdminSettings } from './AdminSettings';
+import { ExamControl } from './ExamControl';
+import { isDemoStudent } from '../../utils/demoUtils';
 
 interface AdminDashboardLayoutProps {
   students: Student[];
@@ -17,7 +19,7 @@ interface AdminDashboardLayoutProps {
   showToast: (type: 'success' | 'error' | 'info', text: string) => void;
 }
 
-export type AdminTab = 'dashboard' | 'students' | 'questions' | 'results' | 'anticheat' | 'settings';
+export type AdminTab = 'dashboard' | 'examcontrol' | 'anticheat' | 'students' | 'questions' | 'results' | 'settings';
 
 export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
   students,
@@ -28,19 +30,12 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeSessions, setActiveSessions] = useState<ActiveExamSession[]>([]);
+  const [activeSessions, setActiveSessions] = useState<ActiveExamSession[]>(() => storageService.getActiveSessions());
 
   useEffect(() => {
-    const updateSessions = () => {
-      setActiveSessions(storageService.getActiveSessions());
-    };
-    updateSessions();
-    const unsub = subscribeStorage(updateSessions);
-    const interval = setInterval(updateSessions, 1500);
-    return () => {
-      unsub();
-      clearInterval(interval);
-    };
+    const update = () => setActiveSessions(storageService.getActiveSessions());
+    const unsub = subscribeStorage(update);
+    return () => unsub();
   }, []);
 
   const isLiveSession = (s: ActiveExamSession) => {
@@ -48,11 +43,15 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
     return st !== 'terminated' && st !== 'submitted' && st !== 'time expired' && st !== 'completed';
   };
 
+
   const liveActiveCount = activeSessions.filter(isLiveSession).length;
   const liveViolationCount = activeSessions.reduce((acc, s) => acc + (isLiveSession(s) ? s.violations_count : 0), 0);
 
+  const actualResults = results.filter((r) => !isDemoStudent(r.student_id, r.student_name));
+
   const navItems = [
     { id: 'dashboard' as AdminTab, label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'examcontrol' as AdminTab, label: 'Exam Control', icon: SlidersHorizontal },
     {
       id: 'anticheat' as AdminTab,
       label: 'Anti-Cheat Live',
@@ -62,9 +61,10 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
     },
     { id: 'students' as AdminTab, label: 'Students', icon: Users, badge: String(students.length) },
     { id: 'questions' as AdminTab, label: 'Question Bank', icon: HelpCircle, badge: String(questions.length) },
-    { id: 'results' as AdminTab, label: 'Results', icon: FileText, badge: String(results.length) },
+    { id: 'results' as AdminTab, label: 'Results', icon: FileText, badge: String(actualResults.length) },
     { id: 'settings' as AdminTab, label: 'Settings', icon: Settings },
   ];
+
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
@@ -76,11 +76,13 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
               <ShieldCheck className="w-4.5 h-4.5" />
             </div>
             <div className="truncate">
-              <span className="block font-extrabold text-sm sm:text-base leading-none">Admin Panel</span>
+              <span className="block font-extrabold text-sm sm:text-base leading-none text-zinc-100">Admin Panel</span>
               <span className="text-[10px] text-zinc-400 font-mono mt-0.5 block truncate">
                 Active: <span className="text-blue-400 font-semibold">{navItems.find((n) => n.id === activeTab)?.label}</span>
               </span>
             </div>
+
+
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 ml-auto sm:ml-0">
@@ -292,7 +294,12 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
             />
           )}
 
+          {activeTab === 'examcontrol' && (
+            <ExamControl onRefreshData={onRefreshData} showToast={showToast} />
+          )}
+
           {activeTab === 'anticheat' && <AntiCheatMonitor showToast={showToast} />}
+
 
           {activeTab === 'students' && (
             <StudentManagement

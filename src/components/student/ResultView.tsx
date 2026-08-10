@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, XCircle, Award, ArrowLeft, BookOpen, Lock, Home, Sparkles } from 'lucide-react';
+import { CheckCircle2, XCircle, Award, ArrowLeft, BookOpen, Lock, Home, Sparkles, Download } from 'lucide-react';
 import { ExamResult } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
+import { downloadResultPDF } from '../../utils/pdfUtils';
 
 interface ResultViewProps {
   result: ExamResult;
@@ -113,7 +114,18 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
             <p className="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-0.5 tracking-tight">{result.wrong_count}</p>
           </div>
         </div>
+
+        {/* PDF Download Action Button */}
+        <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-center">
+          <button
+            onClick={() => downloadResultPDF(result)}
+            className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-extrabold py-3 px-6 rounded-2xl text-xs sm:text-sm transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer uppercase tracking-wider"
+          >
+            <Download className="w-4 h-4" /> Download Full Result Sheet (PDF)
+          </button>
+        </div>
       </div>
+
 
       {/* ─── Question Review Section ─── */}
       <div className="bg-zinc-900/60 backdrop-blur-xl rounded-2xl sm:rounded-3xl border border-zinc-800/80 p-4 sm:p-8 shadow-2xl space-y-4">
@@ -214,25 +226,16 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
       </div>
 
       {/* ─── Mobile Sticky Return Home Bar (Elevated Floating Bar) ─── */}
-      <div className="fixed bottom-4 left-3 right-3 z-40 bg-zinc-900/95 backdrop-blur-xl border border-zinc-800/90 rounded-2xl p-2.5 shadow-2xl max-w-lg mx-auto">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={handleReturnHome}
-            id="return-home-btn"
-            className="flex items-center justify-center gap-2 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-900 text-zinc-100 font-bold py-3 px-3 rounded-xl text-xs sm:text-sm transition-all border border-zinc-700 shadow-md cursor-pointer"
-          >
-            <Home className="w-4 h-4" /> Return Home
-          </button>
-
-          <button
-            onClick={handleTryAnotherDemo}
-            id="try-another-demo-btn"
-            className="flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black py-3 px-3 rounded-xl text-xs sm:text-sm transition-all shadow-lg shadow-amber-500/25 cursor-pointer active:scale-[0.98]"
-          >
-            <Sparkles className="w-4 h-4 text-zinc-950 fill-zinc-950" /> Try Another Demo
-          </button>
-        </div>
+      <div className="fixed bottom-4 left-3 right-3 z-40 bg-zinc-900/95 backdrop-blur-xl border border-zinc-800/90 rounded-2xl p-2.5 shadow-2xl max-w-md mx-auto">
+        <button
+          onClick={handleReturnHome}
+          id="return-home-btn"
+          className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm transition-all shadow-lg shadow-blue-600/25 cursor-pointer active:scale-[0.98]"
+        >
+          <Home className="w-4 h-4" /> Return to Home
+        </button>
       </div>
+
     </div>
   );
 };

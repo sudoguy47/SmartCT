@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { UserCheck, ShieldCheck, BookOpen, Quote, ChevronLeft, ChevronRight, ArrowRight, Sparkles } from 'lucide-react';
+import { storageService, subscribeStorage } from '../services/storageService';
+
 
 const EDUCATIONAL_QUOTES = [
   {
@@ -167,13 +169,18 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({
   adminLoggedIn = false,
 }) => {
+  const [demoExamOpen, setDemoExamOpen] = useState<boolean>(() => storageService.getDemoExamOpen());
+
+  useEffect(() => {
+    const update = () => setDemoExamOpen(storageService.getDemoExamOpen());
+    const unsub = subscribeStorage(update);
+    return () => unsub();
+  }, []);
+
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 sm:py-14">
       {/* Hero Header */}
       <div className="text-center space-y-3 mb-7 sm:mb-12">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold tracking-wide backdrop-blur-md">
-          <BookOpen className="w-3.5 h-3.5 shrink-0" /> SmartCT Assessment Platform
-        </div>
         <h1 className="text-3xl sm:text-5xl font-black text-zinc-100 tracking-tight leading-tight">
           Advanced Classtest{' '}
           <span className="bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
@@ -196,13 +203,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="min-w-0 flex-1">
             <h2 className="text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">Student Exam Portal</h2>
             <p className="text-zinc-400 text-sm mt-1 leading-relaxed">
-              Enter your Student ID to verify enrollment, begin your exam, or launch instant demo mode with random data.
+              {demoExamOpen
+                ? 'Enter your Student ID to verify enrollment, begin your exam, or launch instant demo mode.'
+                : 'Enter your Student ID to verify enrollment and begin your examination.'}
             </p>
           </div>
         </div>
 
         <div className="mt-6 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={demoExamOpen ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : ''}>
             <Link
               to="/student"
               id="student-portal-btn"
@@ -211,23 +220,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Take Student Exam <ArrowRight className="w-4 h-4" />
             </Link>
 
-            <Link
-              to="/student?demo=true"
-              id="try-demo-btn"
-              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:from-amber-700 active:to-amber-600 text-zinc-950 font-black py-3.5 px-4 rounded-xl sm:rounded-2xl text-sm transition-all shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-            >
-              <Sparkles className="w-4 h-4 text-zinc-950 fill-zinc-950" />
-              <span>Try Demo (Random Data)</span>
-            </Link>
+            {demoExamOpen && (
+              <Link
+                to="/student?demo=true"
+                id="try-demo-btn"
+                className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:from-amber-700 active:to-amber-600 text-zinc-950 font-black py-3.5 px-4 rounded-xl sm:rounded-2xl text-sm transition-all shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+              >
+                <Sparkles className="w-4 h-4 text-zinc-950 fill-zinc-950" />
+                <span>Try Demo (Random Data)</span>
+              </Link>
+            )}
           </div>
 
           <p className="text-center text-xs text-zinc-500 pt-1">
             Sample Student ID: <code className="bg-zinc-800/80 border border-zinc-700/50 px-1.5 py-0.5 rounded-md text-zinc-300 font-mono text-[11px]">2025200000117</code>
-            <span className="mx-1 text-zinc-600">•</span>
-            <span className="text-amber-400 font-medium">Try Demo</span> requires no ID!
+            {demoExamOpen && (
+              <>
+                <span className="mx-1 text-zinc-600">•</span>
+                <span className="text-amber-400 font-medium">Try Demo</span> requires no ID!
+              </>
+            )}
           </p>
         </div>
       </div>
+
+
 
       {/* Interactive Quote Carousel */}
       <QuoteCarousel />

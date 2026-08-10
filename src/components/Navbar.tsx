@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { GraduationCap, ShieldCheck, LogOut, ArrowLeft, Sparkles } from 'lucide-react';
+import { storageService, subscribeStorage } from '../services/storageService';
+
 
 interface NavbarProps {
   adminLoggedIn: boolean;
@@ -9,7 +11,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  adminLoggedIn,
+  adminLoggedIn = false,
   onAdminLogout,
   studentName,
 }) => {
@@ -17,7 +19,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navigate = useNavigate();
   const pathname = location.pathname;
 
+  const [demoExamOpen, setDemoExamOpen] = useState<boolean>(() => storageService.getDemoExamOpen());
+
+  useEffect(() => {
+    const update = () => setDemoExamOpen(storageService.getDemoExamOpen());
+    const unsub = subscribeStorage(update);
+    return () => unsub();
+  }, []);
+
   const isExam = pathname === '/exam';
+  const isResult = pathname === '/result';
   const isLanding = pathname === '/';
   const isAdminDashboard = pathname === '/admin';
   const isAdminLogin = pathname === '/admin/login';
@@ -29,25 +40,29 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Logo & System Name */}
         <Link
           to={isExam ? '#' : (adminLoggedIn ? '/admin' : '/')}
-          className={`flex items-center gap-2.5 group shrink-0 min-w-0 ${isExam ? 'pointer-events-none' : ''}`}
+          className={`flex items-center gap-2 sm:gap-2.5 group shrink-0 min-w-0 ${isExam ? 'pointer-events-none' : ''}`}
         >
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-lg shadow-blue-500/20 transition-all group-hover:scale-105 shrink-0">
             <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-extrabold text-zinc-100 tracking-tight leading-none group-hover:text-blue-400 transition-colors truncate">
-              <span className="sm:hidden">SmartCT</span>
-              <span className="hidden sm:inline">SmartCT</span>
-            </h1>
+          <div className="min-w-0 flex flex-col justify-center">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h1 className="text-sm sm:text-base font-extrabold text-zinc-100 tracking-tight leading-none group-hover:text-blue-400 transition-colors shrink-0">
+                SmartCT
+              </h1>
+              <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-300 bg-zinc-900/90 border border-zinc-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
+                Made with <span className="text-rose-500 animate-pulse text-xs">❤️</span> <strong className="text-zinc-100 font-bold">Shreyas</strong>
+              </span>
+            </div>
             <p className="text-[10px] text-zinc-400 mt-0.5 hidden sm:block font-medium">Advanced Class Test Examination System</p>
           </div>
         </Link>
 
+
         {/* Right Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-
-          {/* Try Demo Action Button on Header */}
-          {!isExam && (
+          {/* Try Demo Action Button on Header (Only when Demo Exam is Open) */}
+          {!isExam && !isResult && !isAdminDashboard && demoExamOpen && (
             <Link
               to="/student?demo=true"
               id="nav-try-demo-btn"
@@ -58,6 +73,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Try Demo</span>
             </Link>
           )}
+
+
+
 
           {/* Student name pill during exam */}
           {isExam && studentName && (

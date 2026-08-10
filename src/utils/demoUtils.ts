@@ -57,7 +57,19 @@ export function createAndSaveDemoStudent(): Student {
     has_taken_exam: false,
   });
 
-  // Re-fetch from storage to get exact registered reference
+// Re-fetch from storage to get exact registered reference
   const found = storageService.findStudentById(demoStudent.student_id);
   return found || demoStudent;
 }
+
+/**
+ * Checks if a given student ID or student name belongs to a demo mode account.
+ */
+export function isDemoStudent(student_id: string, name?: string): boolean {
+  if (!student_id) return false;
+  return (
+    student_id.toUpperCase().startsWith('DEMO-') ||
+    (name ? name.toLowerCase().includes('(demo)') : false)
+  );
+}
+

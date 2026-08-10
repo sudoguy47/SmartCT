@@ -1,5 +1,7 @@
 import * as XLSX from 'xlsx';
 import { Question, Student, ExamResult, MCQQuestion, FillInBlankQuestion } from '../types';
+import { isDemoStudent } from './demoUtils';
+
 
 /**
  * Parses an uploaded Excel/CSV file into Student objects
@@ -212,23 +214,27 @@ export function downloadQuestionSampleExcel() {
 /**
  * Exports exam results to Excel file
  */
-export function exportResultsToExcel(results: ExamResult[]) {
-  const exportData = results.map((r) => ({
-    'Student ID': r.student_id,
-    'Name': r.student_name,
-    'Roll': r.roll,
-    'Course': r.course,
-    'Score': `${r.score} / ${r.total_possible_score}`,
-    'Percentage': `${Math.round((r.score / (r.total_possible_score || 10)) * 100)}%`,
-    'Correct Answers': r.correct_count,
-    'Wrong Answers': r.wrong_count,
-    'Submitted At': new Date(r.submitted_at).toLocaleString(),
-  }));
+export function exportResultsToExcel(results: ExamResult[], filenamePrefix = 'Exam_Results') {
+  const exportData = results.map((r) => {
+    const isDemo = isDemoStudent(r.student_id, r.student_name);
+    return {
+      'Exam Mode': isDemo ? 'Demo Mode' : 'Actual Student',
+      'Student ID': r.student_id,
+      'Name': r.student_name,
+      'Roll': r.roll,
+      'Course': r.course,
+      'Score': `${r.score} / ${r.total_possible_score}`,
+      'Percentage': `${Math.round((r.score / (r.total_possible_score || 10)) * 100)}%`,
+      'Correct Answers': r.correct_count,
+      'Wrong Answers': r.wrong_count,
+      'Submitted At': new Date(r.submitted_at).toLocaleString(),
+    };
+  });
 
   const worksheet = XLSX.utils.json_to_sheet(exportData);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Exam Results');
-  XLSX.writeFile(workbook, `Exam_Results_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(workbook, `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 /**
@@ -239,10 +245,12 @@ export function exportStudentRosterWithResultsToExcel(students: Student[], resul
   results.forEach((r) => resultsMap.set(r.student_id.trim().toLowerCase(), r));
 
   const exportData = students.map((s) => {
+    const isDemo = isDemoStudent(s.student_id, s.name);
     const res = resultsMap.get(s.student_id.trim().toLowerCase());
     if (res) {
       const pct = Math.round((res.score / (res.total_possible_score || 10)) * 100);
       return {
+        'Account Type': isDemo ? 'Demo Mode' : 'Actual Student',
         'Student ID': s.student_id,
         'Name': s.name,
         'Batch': s.roll,
@@ -256,6 +264,7 @@ export function exportStudentRosterWithResultsToExcel(students: Student[], resul
       };
     }
     return {
+      'Account Type': isDemo ? 'Demo Mode' : 'Actual Student',
       'Student ID': s.student_id,
       'Name': s.name,
       'Batch': s.roll,
@@ -268,6 +277,7 @@ export function exportStudentRosterWithResultsToExcel(students: Student[], resul
       'Submission Time': 'N/A',
     };
   });
+
 
   const worksheet = XLSX.utils.json_to_sheet(exportData);
   const workbook = XLSX.utils.book_new();
