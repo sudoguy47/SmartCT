@@ -286,17 +286,38 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => {
-                      setShowModal(false);
-                      onViewResult(existingResult);
-                      navigate('/result');
-                    }}
-                    className="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold rounded-xl text-sm transition-all border border-zinc-700 shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                    style={{ paddingTop: '15px', paddingBottom: '15px' }}
-                  >
-                    <History className="w-4 h-4" /> View Exam Result Breakdown
-                  </button>
+                  {isExamClosed ? (
+                    <div className="space-y-2">
+                      <div className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl text-xs text-rose-300 flex items-start gap-2">
+                        <Lock className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold text-rose-200">Results Locked</span>
+                          <p className="text-rose-300/80 text-[11px] mt-0.5 leading-relaxed">
+                            The exam portal is currently CLOSED by the administrator. Result viewing is locked.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        disabled
+                        className="w-full bg-zinc-800 text-zinc-500 font-bold rounded-xl text-sm cursor-not-allowed border border-zinc-700/50 flex items-center justify-center gap-2"
+                        style={{ paddingTop: '14px', paddingBottom: '14px' }}
+                      >
+                        <Lock className="w-4 h-4" /> Result Breakdown Locked
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setShowModal(false);
+                        onViewResult(existingResult);
+                        navigate('/result');
+                      }}
+                      className="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold rounded-xl text-sm transition-all border border-zinc-700 shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                      style={{ paddingTop: '15px', paddingBottom: '15px' }}
+                    >
+                      <History className="w-4 h-4" /> View Exam Result Breakdown
+                    </button>
+                  )}
                 </div>
               ) : isExamClosed ? (
                 <div className="space-y-3">
@@ -317,6 +338,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                     <Lock className="w-4 h-4" /> Start Exam Locked
                   </button>
                 </div>
+
               ) : (
                 <button
                   onClick={async () => {

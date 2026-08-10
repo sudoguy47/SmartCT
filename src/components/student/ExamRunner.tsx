@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Clock, AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Send, ShieldAlert, XOctagon, Maximize2, Sparkles } from 'lucide-react';
 import { Student, ExamQuestionState, ExamResult } from '../../types';
 import { generateExamSession, gradeExam } from '../../utils/examUtils';
@@ -11,7 +12,9 @@ interface ExamRunnerProps {
 }
 
 export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam }) => {
+  const navigate = useNavigate();
   const [examStates, setExamStates] = useState<ExamQuestionState[]>([]);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState<number>(() => storageService.getExamDuration() * 60);
@@ -73,11 +76,21 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
 
   // Initialize exam session on mount and start active session
   useEffect(() => {
+    if (storageService.getExamStatus() === 'closed') {
+      storageService.endExamSession(student.student_id);
+      storageService.clearPersistedStudent();
+      navigate('/');
+      return;
+    }
+
+
+
     const existing = storageService.getResultForStudent(student.student_id);
     if (existing) {
       onFinishExamRef.current(existing);
       return;
     }
+
 
     window.history.pushState(null, '', window.location.href);
     const handlePopState = () => {

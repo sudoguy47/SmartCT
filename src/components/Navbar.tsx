@@ -46,17 +46,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 flex flex-col justify-center">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <h1 className="text-sm sm:text-base font-extrabold text-zinc-100 tracking-tight leading-none group-hover:text-blue-400 transition-colors shrink-0">
-                SmartCT
-              </h1>
-              <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-300 bg-zinc-900/90 border border-zinc-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
-                Made with <span className="text-rose-500 animate-pulse text-xs">❤️</span> <strong className="text-zinc-100 font-bold">Shreyas</strong>
-              </span>
-            </div>
-            <p className="text-[10px] text-zinc-400 mt-0.5 hidden sm:block font-medium">Advanced Class Test Examination System</p>
+            <h1 className="text-sm sm:text-base font-extrabold text-zinc-100 tracking-tight leading-none group-hover:text-blue-400 transition-colors">
+              SmartCT
+            </h1>
+            <p className="text-[10px] text-zinc-400 mt-0.5 font-medium flex items-center gap-1">
+              <span>Made with</span> <span className="text-rose-500 animate-pulse text-xs">❤️</span> <strong className="text-zinc-200 font-bold">Shreyas</strong>
+            </p>
           </div>
         </Link>
+
 
 
         {/* Right Actions */}
@@ -66,16 +64,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Link
               to="/student?demo=true"
               id="nav-try-demo-btn"
-              className="h-9 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/30 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-[0.98]"
+              className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/30 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-[0.98] shrink-0"
               title="Try Instant Demo Exam with Random Data"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
-              <span>Try Demo</span>
+              <span className="hidden xs:inline">Try Demo</span>
+              <span className="xs:hidden">Demo</span>
             </Link>
           )}
-
-
-
 
           {/* Student name pill during exam */}
           {isExam && studentName && (
@@ -91,7 +87,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {!isLanding && !isExam && !pathname.startsWith('/student') && (
             <Link
               to="/"
-              className="h-9 px-3 rounded-xl bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white text-xs font-medium transition-all flex items-center gap-1.5"
+              className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white text-xs font-medium transition-all flex items-center gap-1.5 shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden xs:inline">Home</span>
@@ -100,16 +96,16 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Admin controls / Prominent Top-Right Admin Button */}
           {adminLoggedIn ? (
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <Link
                 to="/admin"
-                className={`h-10 px-3.5 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
+                className={`h-8 sm:h-10 px-2.5 sm:px-4 rounded-xl border text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 sm:gap-2 shrink-0 ${
                   isAdminDashboard
                     ? 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-600/25'
                     : 'bg-zinc-900 text-zinc-200 border-zinc-800 hover:bg-zinc-800 hover:text-white'
                 }`}
               >
-                <ShieldCheck className="w-5 h-5 text-blue-400 shrink-0" />
+                <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-blue-400 shrink-0" />
                 <span className="hidden sm:inline">Dashboard</span>
               </Link>
               <button
@@ -117,10 +113,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onAdminLogout();
                   navigate('/admin/login');
                 }}
-                className="h-10 px-3 sm:px-3.5 rounded-xl border border-rose-500/20 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 hover:border-rose-500/40 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
+                className="h-8 sm:h-10 px-2.5 sm:px-3.5 rounded-xl border border-rose-500/20 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 hover:border-rose-500/40 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
                 title="Log Out Admin"
               >
-                <LogOut className="w-4 h-4 shrink-0" />
+                <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span className="hidden sm:inline">Logout</span>
               </button>
             </div>
@@ -129,10 +125,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Link
                 to="/admin/login"
                 id="top-right-admin-btn"
-                className="h-10 px-3.5 sm:px-4 rounded-xl bg-gradient-to-r from-blue-600/20 to-indigo-600/20 hover:from-blue-600/30 hover:to-indigo-600/30 text-zinc-100 border border-blue-500/40 hover:border-blue-500/70 text-xs sm:text-sm font-bold transition-all flex items-center gap-2 shadow-lg shadow-blue-500/10 active:scale-[0.98]"
+                className="h-8 sm:h-10 px-2.5 sm:px-4 rounded-xl bg-gradient-to-r from-blue-600/20 to-indigo-600/20 hover:from-blue-600/30 hover:to-indigo-600/30 text-zinc-100 border border-blue-500/40 hover:border-blue-500/70 text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 sm:gap-2 shadow-lg shadow-blue-500/10 active:scale-[0.98] shrink-0 whitespace-nowrap"
                 title="Admin Panel Login"
               >
-                <ShieldCheck className="w-5 h-5 text-blue-400 shrink-0 animate-pulse" />
+                <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-blue-400 shrink-0 animate-pulse" />
                 <span>Admin Login</span>
               </Link>
             )
@@ -142,3 +138,4 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
+

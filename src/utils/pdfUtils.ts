@@ -57,25 +57,28 @@ export function downloadResultPDF(result: ExamResult, customCategoryTitle?: stri
     doc.text(customCategoryTitle, margin, 24);
   }
 
-  // Credit Positioned at Bottom of Top Bar (y = 25)
-  const creditY = 25;
-  const rightX = pageWidth - margin;
+  // Credit Positioned at Bottom of Top Bar (y = 25) — Excluded for category reports (Highest, Average, Marginal) to keep them clean
+  if (!customCategoryTitle) {
+    const creditY = 25;
+    const rightX = pageWidth - margin;
 
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(255, 255, 255);
-  const shreyasText = 'Shreyas';
-  const shreyasWidth = doc.getTextWidth(shreyasText);
-  doc.text(shreyasText, rightX - shreyasWidth, creditY);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    const shreyasText = 'Shreyas';
+    const shreyasWidth = doc.getTextWidth(shreyasText);
+    doc.text(shreyasText, rightX - shreyasWidth, creditY);
 
-  const heartX = rightX - shreyasWidth - 2.8;
-  drawVectorHeart(doc, heartX, creditY - 1.2, 2.6);
+    const heartX = rightX - shreyasWidth - 2.8;
+    drawVectorHeart(doc, heartX, creditY - 1.2, 2.6);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(203, 213, 225);
-  const madeWithText = 'Made with';
-  const madeWithWidth = doc.getTextWidth(madeWithText);
-  doc.text(madeWithText, heartX - 2.8 - madeWithWidth, creditY);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(203, 213, 225);
+    const madeWithText = 'Made with';
+    const madeWithWidth = doc.getTextWidth(madeWithText);
+    doc.text(madeWithText, heartX - 2.8 - madeWithWidth, creditY);
+  }
+
 
 
 
