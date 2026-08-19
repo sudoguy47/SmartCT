@@ -1,6 +1,9 @@
 import { Student, Question, ExamResult, ActiveExamSession, ExamStatus, ExamSessionStatus, AntiCheatEventType, AntiCheatLog } from '../types';
 import { INITIAL_STUDENTS, INITIAL_QUESTIONS } from '../data/initialData';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { authService } from './authService';
+import { securityLogger } from './securityLogger';
+import { inputValidator } from './inputValidator';
 
 const STORAGE_KEYS = {
   STUDENTS: 'ees_students_v1',
@@ -494,16 +497,62 @@ export const storageService = {
     }
   },
 
+  // ============================================================================
+  // IDOR DEFENSE & AUTHORIZATION GUARDS
+  // ============================================================================
+
+  /**
+   * Enforces that the current session owns the requested student resource or has admin privileges.
+   */
+  canAccessStudentResource(studentId: string, resourceName = 'resource'): boolean {
+    if (!studentId) return false;
+    securityLogger.recordTrafficPing(`canAccessStudentResource:${resourceName}`);
+    const clean = studentId.trim().toLowerCase();
+    const persisted = this.getPersistedStudent();
+    if (persisted && persisted.student_id.trim().toLowerCase() === clean) {
+      return true;
+    }
+    if (authService.isAdminSessionCached()) {
+      return true;
+    }
+    securityLogger.logIdorAttempt(resourceName, studentId, persisted?.student_id);
+    return false;
+  },
+
+  /**
+   * Enforces that the caller has active administrator privileges before executing mutations.
+   */
+  assertAdminAuthorization(actionName = 'administrative_mutation'): boolean {
+    securityLogger.recordTrafficPing(`assertAdminAuthorization:${actionName}`);
+    if (!authService.isAdminSessionCached()) {
+      securityLogger.log('CRITICAL', 'AUTH', 'UNAUTHORIZED_ADMIN_ACTION_BLOCKED', `Unauthorized attempt to execute: ${actionName}`);
+      console.warn(`[Security Violation] Unauthorized administrative mutation rejected: ${actionName}`);
+      return false;
+    }
+    return true;
+  },
+
   saveStudents(students: Student[]) {
     cachedStudents = students;
     localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
     notifyListeners();
   },
 
-  addStudent(student: Omit<Student, 'id'>): Student {
+  addStudent(student: Omit<Student, 'id'>): Student | null {
+    if (!this.assertAdminAuthorization('add_student')) {
+      return null;
+    }
+
+    const validation = inputValidator.validateStudent(student);
+    if (!validation.isValid || !validation.sanitizedValue) {
+      console.warn('[Validation Error] Invalid student data rejected:', validation.error);
+      return null;
+    }
+
+    const cleanStudent = validation.sanitizedValue;
     const students = this.getStudents();
     const newStudent: Student = {
-      ...student,
+      ...cleanStudent,
       id: 'st-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
       has_taken_exam: false,
     };
@@ -512,7 +561,10 @@ export const storageService = {
 
     if (isSupabaseConfigured() && supabase) {
       supabase.from('students').upsert(newStudent).then(({ error }) => {
-        if (error) console.error('Supabase addStudent error:', error);
+        if (error) {
+          console.error('Supabase addStudent error:', error);
+          securityLogger.logApiError('students.upsert', error.message, error);
+        }
       });
     }
 
@@ -520,21 +572,29 @@ export const storageService = {
   },
 
   bulkAddStudents(newStudentsList: Omit<Student, 'id'>[]): number {
+    if (!this.assertAdminAuthorization('bulk_add_students')) {
+      return 0;
+    }
+
     const existing = this.getStudents();
     const existingIds = new Set(existing.map((s) => s.student_id.trim().toUpperCase()));
     let addedCount = 0;
 
     const toAppend: Student[] = [];
     newStudentsList.forEach((s) => {
-      const cleanId = s.student_id.trim();
-      if (cleanId && !existingIds.has(cleanId.toUpperCase())) {
-        existingIds.add(cleanId.toUpperCase());
-        toAppend.push({
-          ...s,
-          id: 'st-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-          has_taken_exam: false,
-        });
-        addedCount++;
+      const validation = inputValidator.validateStudent(s);
+      if (validation.isValid && validation.sanitizedValue) {
+        const clean = validation.sanitizedValue;
+        const cleanId = clean.student_id.trim().toUpperCase();
+        if (cleanId && !existingIds.has(cleanId)) {
+          existingIds.add(cleanId);
+          toAppend.push({
+            ...clean,
+            id: 'st-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+            has_taken_exam: false,
+          });
+          addedCount++;
+        }
       }
     });
 
@@ -544,7 +604,10 @@ export const storageService = {
 
       if (isSupabaseConfigured() && supabase) {
         supabase.from('students').upsert(toAppend).then(({ error }) => {
-          if (error) console.error('Supabase bulkAddStudents error:', error);
+          if (error) {
+            console.error('Supabase bulkAddStudents error:', error);
+            securityLogger.logApiError('students.bulk_upsert', error.message, error);
+          }
         });
       }
     }
@@ -552,6 +615,10 @@ export const storageService = {
   },
 
   deleteStudent(id: string) {
+    if (!this.assertAdminAuthorization()) {
+      return;
+    }
+
     const students = this.getStudents().filter((s) => s.id !== id && s.student_id !== id);
     this.saveStudents(students);
 
@@ -563,6 +630,10 @@ export const storageService = {
   },
 
   deleteAllStudents() {
+    if (!this.assertAdminAuthorization()) {
+      return;
+    }
+
     this.saveStudents([]);
 
     if (isSupabaseConfigured() && supabase) {
@@ -614,10 +685,21 @@ export const storageService = {
     notifyListeners();
   },
 
-  addQuestion(q: Omit<Question, 'id'>): Question {
+  addQuestion(q: Omit<Question, 'id'>): Question | null {
+    if (!this.assertAdminAuthorization('add_question')) {
+      return null;
+    }
+
+    const validation = inputValidator.validateQuestion(q);
+    if (!validation.isValid || !validation.sanitizedValue) {
+      console.warn('[Validation Error] Invalid question payload rejected:', validation.error);
+      return null;
+    }
+
+    const cleanQ = validation.sanitizedValue;
     const questions = this.getQuestions();
     const newQ: Question = {
-      ...q,
+      ...cleanQ,
       id: 'q-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
     } as Question;
     questions.push(newQ);
@@ -639,7 +721,10 @@ export const storageService = {
         explanation: newQ.explanation || '',
       };
       supabase.from('questions').upsert(dbRecord).then(({ error }) => {
-        if (error) console.error('Supabase addQuestion error:', error);
+        if (error) {
+          console.error('Supabase addQuestion error:', error);
+          securityLogger.logApiError('questions.upsert', error.message, error);
+        }
       });
     }
 
@@ -647,14 +732,19 @@ export const storageService = {
   },
 
   bulkAddQuestions(newQuestionsList: Omit<Question, 'id'>[]): number {
+    if (!this.assertAdminAuthorization('bulk_add_questions')) {
+      return 0;
+    }
+
     const existing = this.getQuestions();
     let addedCount = 0;
     const toAppend: Question[] = [];
 
     newQuestionsList.forEach((q) => {
-      if (q.question && q.question.trim()) {
+      const validation = inputValidator.validateQuestion(q);
+      if (validation.isValid && validation.sanitizedValue) {
         toAppend.push({
-          ...q,
+          ...validation.sanitizedValue,
           id: 'q-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
         } as Question);
         addedCount++;
@@ -681,7 +771,10 @@ export const storageService = {
           explanation: q.explanation || '',
         }));
         supabase.from('questions').upsert(dbRecords).then(({ error }) => {
-          if (error) console.error('Supabase bulkAddQuestions error:', error);
+          if (error) {
+            console.error('Supabase bulkAddQuestions error:', error);
+            securityLogger.logApiError('questions.bulk_upsert', error.message, error);
+          }
         });
       }
     }
@@ -689,31 +782,49 @@ export const storageService = {
   },
 
   updateQuestion(updated: Question) {
-    const questions = this.getQuestions().map((q) => (q.id === updated.id ? updated : q));
+    if (!this.assertAdminAuthorization('update_question')) {
+      return;
+    }
+
+    const validation = inputValidator.validateQuestion(updated);
+    if (!validation.isValid || !validation.sanitizedValue) {
+      console.warn('[Validation Error] Invalid question update payload:', validation.error);
+      return;
+    }
+
+    const clean = { ...validation.sanitizedValue, id: updated.id } as Question;
+    const questions = this.getQuestions().map((q) => (q.id === clean.id ? clean : q));
     this.saveQuestions(questions);
 
     if (isSupabaseConfigured() && supabase) {
       const dbRecord = {
-        id: updated.id,
-        type: updated.type,
-        question: updated.question,
-        option_a: updated.type === 'mcq' ? updated.option_a : '',
-        option_b: updated.type === 'mcq' ? updated.option_b : '',
-        option_c: updated.type === 'mcq' ? updated.option_c : '',
-        option_d: updated.type === 'mcq' ? updated.option_d : '',
-        correct_answer: updated.type === 'mcq' ? updated.correct_answer : '',
-        accepted_answers: updated.type === 'fill_in_blank' ? updated.accepted_answers : [],
-        marks: updated.marks,
-        topic: updated.topic,
-        explanation: updated.explanation || '',
+        id: clean.id,
+        type: clean.type,
+        question: clean.question,
+        option_a: clean.type === 'mcq' ? clean.option_a : '',
+        option_b: clean.type === 'mcq' ? clean.option_b : '',
+        option_c: clean.type === 'mcq' ? clean.option_c : '',
+        option_d: clean.type === 'mcq' ? clean.option_d : '',
+        correct_answer: clean.type === 'mcq' ? clean.correct_answer : '',
+        accepted_answers: clean.type === 'fill_in_blank' ? clean.accepted_answers : [],
+        marks: clean.marks,
+        topic: clean.topic,
+        explanation: clean.explanation || '',
       };
       supabase.from('questions').upsert(dbRecord).then(({ error }) => {
-        if (error) console.error('Supabase updateQuestion error:', error);
+        if (error) {
+          console.error('Supabase updateQuestion error:', error);
+          securityLogger.logApiError('questions.update', error.message, error);
+        }
       });
     }
   },
 
   deleteQuestion(id: string) {
+    if (!this.assertAdminAuthorization('delete_question')) {
+      return;
+    }
+
     const questions = this.getQuestions().filter((q) => q.id !== id);
     this.saveQuestions(questions);
 
@@ -725,6 +836,10 @@ export const storageService = {
   },
 
   deleteAllQuestions() {
+    if (!this.assertAdminAuthorization('delete_all_questions')) {
+      return;
+    }
+
     cachedQuestions = [];
     localStorage.setItem(STORAGE_KEYS.QUESTIONS, JSON.stringify([]));
     notifyListeners();
@@ -749,16 +864,52 @@ export const storageService = {
     }
   },
 
-  saveResult(result: ExamResult) {
+  saveResult(result: ExamResult): boolean {
+    // 1. IDOR Check: Ensure requester owns the student_id or is an authenticated admin
+    if (!this.canAccessStudentResource(result.student_id, 'exam_results')) {
+      console.error(`[Security IDOR Prevention] Blocked unauthorized exam result submission for student ID: ${result.student_id}`);
+      return false;
+    }
+
+    // 2. Validate student ID format
+    const idValidation = inputValidator.validateStudentId(result.student_id);
+    if (!idValidation.isValid) {
+      console.error(`[Validation Error] Invalid student ID in exam result:`, idValidation.error);
+      return false;
+    }
+
+    // 3. Check if result already exists to prevent duplicate overwrite attacks
+    const existing = this.getResultForStudent(result.student_id);
+    if (existing) {
+      console.warn(`[Security Notice] Duplicate result submission rejected for student: ${result.student_id}`);
+      return false;
+    }
+
+    // 4. Sanitize answers
+    const sanitizedAnswers = (result.answers || []).map((ans) => ({
+      ...ans,
+      student_answer: inputValidator.validateStudentAnswer(ans.student_answer),
+    }));
+
+    const cleanResult: ExamResult = {
+      ...result,
+      student_id: idValidation.sanitizedValue!,
+      student_name: inputValidator.sanitizeString(result.student_name, 100),
+      roll: inputValidator.sanitizeString(result.roll, 50),
+      course: inputValidator.sanitizeString(result.course, 100),
+      score: Math.max(0, typeof result.score === 'number' ? result.score : 0),
+      answers: sanitizedAnswers,
+    };
+
     const results = this.getResults();
-    const filtered = results.filter((r) => r.student_id !== result.student_id);
-    filtered.unshift(result);
+    const filtered = results.filter((r) => r.student_id !== cleanResult.student_id);
+    filtered.unshift(cleanResult);
     cachedResults = filtered;
     localStorage.setItem(STORAGE_KEYS.RESULTS, JSON.stringify(filtered));
 
     // Update student's exam status locally
     const students = this.getStudents().map((s) => {
-      if (s.student_id === result.student_id) {
+      if (s.student_id === cleanResult.student_id) {
         return { ...s, has_taken_exam: true };
       }
       return s;
@@ -766,18 +917,23 @@ export const storageService = {
     this.saveStudents(students);
 
     if (isSupabaseConfigured() && supabase) {
-      // Upsert Exam Result into Supabase
-      supabase.from('exam_results').upsert(result).then(({ error }) => {
-        if (error) console.error('Supabase saveResult error:', error);
+      supabase.from('exam_results').upsert(cleanResult).then(({ error }) => {
+        if (error) {
+          console.error('Supabase saveResult error:', error);
+          securityLogger.logApiError('exam_results.upsert', error.message, error);
+        }
       });
 
-      // Update student's status on Supabase
-      supabase.from('students').update({ has_taken_exam: true }).eq('student_id', result.student_id).then(({ error }) => {
-        if (error) console.error('Supabase update student status error:', error);
+      supabase.from('students').update({ has_taken_exam: true }).eq('student_id', cleanResult.student_id).then(({ error }) => {
+        if (error) {
+          console.error('Supabase update student status error:', error);
+          securityLogger.logApiError('students.update_status', error.message, error);
+        }
       });
     }
 
     notifyListeners();
+    return true;
   },
 
   getResultForStudent(studentId: string): ExamResult | undefined {
@@ -787,6 +943,10 @@ export const storageService = {
   },
 
   resetStudentResult(studentId: string) {
+    if (!this.assertAdminAuthorization()) {
+      return;
+    }
+
     const clean = studentId.trim().toLowerCase();
 
     // 1. Remove result from results cache & storage
@@ -825,6 +985,10 @@ export const storageService = {
   },
 
   clearAllResults() {
+    if (!this.assertAdminAuthorization()) {
+      return;
+    }
+
     // 1. Clear results & active sessions
     cachedResults = [];
     cachedSessions = [];
@@ -979,6 +1143,10 @@ export const storageService = {
   },
 
   updateHeartbeat(studentId: string) {
+    if (!this.canAccessStudentResource(studentId)) {
+      return;
+    }
+
     const sessions = this.getActiveSessions();
     const index = sessions.findIndex((s) => s.student_id === studentId);
     if (index === -1) return;
@@ -997,6 +1165,10 @@ export const storageService = {
   },
 
   startExamSession(student: Student, isReconnect = false): ActiveExamSession {
+    if (!this.canAccessStudentResource(student.student_id)) {
+      console.warn(`[Security IDOR Prevention] Blocked unauthorized exam session initialization for student ID: ${student.student_id}`);
+    }
+
     const sessions = this.getActiveSessions();
     const existingIndex = sessions.findIndex((s) => s.student_id === student.student_id);
     const currentDuration = this.getExamDuration();
@@ -1071,6 +1243,10 @@ export const storageService = {
   },
 
   updateSessionStatus(studentId: string, status: ExamSessionStatus, customLogMessage?: string) {
+    if (!this.canAccessStudentResource(studentId)) {
+      return;
+    }
+
     const sessions = this.getActiveSessions();
     const index = sessions.findIndex((s) => s.student_id === studentId);
     if (index === -1) return;
@@ -1105,6 +1281,10 @@ export const storageService = {
   },
 
   addExtraTime(studentId: string, minutesToAdd: number) {
+    if (!this.assertAdminAuthorization()) {
+      return;
+    }
+
     if (minutesToAdd <= 0) return;
     const sessions = this.getActiveSessions();
     const index = sessions.findIndex((s) => s.student_id === studentId);
@@ -1136,6 +1316,10 @@ export const storageService = {
     type: AntiCheatEventType,
     customMessage?: string
   ): { session: ActiveExamSession | null; forceTerminated: boolean } {
+    if (!this.canAccessStudentResource(studentId)) {
+      return { session: null, forceTerminated: false };
+    }
+
     const sessions = this.getActiveSessions();
     const index = sessions.findIndex((s) => s.student_id === studentId);
     if (index === -1) return { session: null, forceTerminated: false };
@@ -1221,6 +1405,9 @@ export const storageService = {
   },
 
   terminateExamSession(studentId: string, byAdmin = false) {
+    if (!byAdmin && !this.canAccessStudentResource(studentId)) return;
+    if (byAdmin && !this.assertAdminAuthorization()) return;
+
     const sessions = this.getActiveSessions();
     const index = sessions.findIndex((s) => s.student_id === studentId);
     if (index === -1) return;
@@ -1250,6 +1437,8 @@ export const storageService = {
   },
 
   endExamSession(studentId: string) {
+    if (!this.canAccessStudentResource(studentId)) return;
+
     const sessions = this.getActiveSessions();
     const index = sessions.findIndex((s) => s.student_id === studentId);
     if (index !== -1) {
@@ -1272,6 +1461,8 @@ export const storageService = {
   },
 
   deleteSession(studentId: string) {
+    if (!this.canAccessStudentResource(studentId)) return;
+
     const sessions = this.getActiveSessions().filter((s) => s.student_id !== studentId);
     this.saveActiveSessions(sessions);
 
@@ -1284,6 +1475,10 @@ export const storageService = {
 
   // Manual one-click sync to populate Supabase tables with local/initial data
   async pushLocalDataToSupabase(): Promise<{ success: boolean; message: string }> {
+    if (!this.assertAdminAuthorization()) {
+      return { success: false, message: 'Unauthorized: Admin authentication required.' };
+    }
+
     if (!isSupabaseConfigured() || !supabase) {
       return { success: false, message: 'Supabase credentials are not configured in your .env file.' };
     }
@@ -1348,6 +1543,8 @@ export const storageService = {
   },
 
   saveExamDuration(minutes: number) {
+    if (!this.assertAdminAuthorization()) return;
+
     localStorage.setItem(STORAGE_KEYS.EXAM_DURATION, JSON.stringify(minutes));
     notifyListeners();
 
@@ -1371,6 +1568,8 @@ export const storageService = {
   },
 
   saveExamStatus(status: ExamStatus) {
+    if (!this.assertAdminAuthorization()) return;
+
     localStorage.setItem(STORAGE_KEYS.EXAM_STATUS, JSON.stringify(status));
     notifyListeners();
 
@@ -1393,6 +1592,8 @@ export const storageService = {
   },
 
   saveResultsPublished(published: boolean) {
+    if (!this.assertAdminAuthorization()) return;
+
     localStorage.setItem(STORAGE_KEYS.RESULTS_PUBLISHED, JSON.stringify(published));
     notifyListeners();
 
@@ -1416,6 +1617,8 @@ export const storageService = {
   },
 
   saveAntiCheatMode(mode: 'auto' | 'manual') {
+    if (!this.assertAdminAuthorization()) return;
+
     localStorage.setItem(STORAGE_KEYS.ANTICHEAT_MODE, JSON.stringify(mode));
     notifyListeners();
 

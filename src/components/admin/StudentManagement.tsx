@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Upload, Download, Plus, Trash2, CheckCircle2, UserCheck, AlertCircle, FileSpreadsheet, Sparkles, GraduationCap } from 'lucide-react';
+import { Search, Upload, Download, Plus, Trash2, CheckCircle2, UserCheck, AlertCircle, FileSpreadsheet, Sparkles, GraduationCap, ShieldAlert } from 'lucide-react';
 import { Student } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
+import { abuseProtectionService } from '../../services/abuseProtectionService';
+import { inputValidator } from '../../services/inputValidator';
 import { parseStudentsExcel, downloadStudentSampleExcel, exportStudentRosterWithResultsToExcel } from '../../utils/excelUtils';
 import { isDemoStudent } from '../../utils/demoUtils';
 
@@ -70,25 +72,39 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({
 
   const handleAddSingleStudent = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStudentId.trim() || !newName.trim()) {
-      showToast('error', 'Student ID and Name are required.');
+
+    // 1. Rate Limit Check
+    const rateStatus = abuseProtectionService.consumeToken('account_creation');
+    if (!rateStatus.isAllowed) {
+      showToast('error', `Creation rate limit reached. Please wait ${rateStatus.retryAfterSeconds}s before adding more students.`);
       return;
     }
 
-    const existing = storageService.findStudentById(newStudentId);
-    if (existing) {
-      showToast('error', `Student ID "${newStudentId}" already exists.`);
-      return;
-    }
-
-    storageService.addStudent({
-      student_id: newStudentId.trim(),
-      name: newName.trim(),
-      roll: newRoll.trim() || 'N/A',
-      course: newCourse.trim() || 'General English',
+    // 2. Strict Input Validation & Injection Sanitization
+    const studentValidation = inputValidator.validateStudent({
+      student_id: newStudentId,
+      name: newName,
+      roll: newRoll || 'N/A',
+      course: newCourse || 'General English',
     });
 
-    showToast('success', `Student ${newName} added successfully.`);
+    if (!studentValidation.isValid || !studentValidation.sanitizedValue) {
+      showToast('error', studentValidation.error || 'Invalid student information.');
+      return;
+    }
+
+    const clean = studentValidation.sanitizedValue;
+
+    // 3. Uniqueness Check
+    const existing = storageService.findStudentById(clean.student_id);
+    if (existing) {
+      showToast('error', `Student ID "${clean.student_id}" already exists.`);
+      return;
+    }
+
+    storageService.addStudent(clean);
+
+    showToast('success', `Student ${clean.name} added successfully.`);
     setNewStudentId('');
     setNewName('');
     setNewRoll('');

@@ -1,13 +1,19 @@
 import * as XLSX from 'xlsx';
 import { Question, Student, ExamResult, MCQQuestion, FillInBlankQuestion } from '../types';
 import { isDemoStudent } from './demoUtils';
-
+import { inputValidator } from '../services/inputValidator';
 
 /**
- * Parses an uploaded Excel/CSV file into Student objects
+ * Parses an uploaded Excel/CSV file into Student objects with strict validation and sanitization
  */
 export async function parseStudentsExcel(file: File): Promise<Omit<Student, 'id'>[]> {
   return new Promise((resolve, reject) => {
+    // 1. Validate File Metadata (Size, MIME, Extension)
+    const fileValidation = inputValidator.validateUploadedFile(file);
+    if (!fileValidation.isValid) {
+      return reject(new Error(fileValidation.error || 'Invalid file format.'));
+    }
+
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
@@ -24,29 +30,37 @@ export async function parseStudentsExcel(file: File): Promise<Omit<Student, 'id'
           const keys = Object.keys(row);
           const getVal = (possibleNames: string[]) => {
             const foundKey = keys.find((k) =>
-              possibleNames.some((p) => k.trim().toLowerCase().replace(/[^a-z0-random0-9]/g, '') === p.toLowerCase().replace(/[^a-z0-random0-9]/g, ''))
+              possibleNames.some(
+                (p) =>
+                  k.trim().toLowerCase().replace(/[^a-z0-9]/g, '') ===
+                  p.toLowerCase().replace(/[^a-z0-9]/g, '')
+              )
             );
             return foundKey ? String(row[foundKey]).trim() : '';
           };
 
-          const student_id = getVal(['student_id', 'studentid', 'student id', 'id']);
-          const name = getVal(['name', 'student name', 'studentname']);
-          const roll = getVal(['batch', 'roll', 'roll no', 'roll number', 'rollno', 'roll_no']);
-          const course = getVal(['program', 'course', 'degree', 'department']);
+          const rawId = getVal(['student_id', 'studentid', 'student id', 'id']);
+          const rawName = getVal(['name', 'student name', 'studentname']);
+          const rawRoll = getVal(['batch', 'roll', 'roll no', 'roll number', 'rollno', 'roll_no']);
+          const rawCourse = getVal(['program', 'course', 'degree', 'department']);
 
-          if (student_id && name) {
-            students.push({
-              student_id,
-              name,
-              roll: roll || 'Batch 2024-2026',
-              course: course || 'B.A. English Literature',
+          if (rawId && rawName) {
+            const studentValidation = inputValidator.validateStudent({
+              student_id: rawId,
+              name: rawName,
+              roll: rawRoll || 'N/A',
+              course: rawCourse || 'General English',
             });
+
+            if (studentValidation.isValid && studentValidation.sanitizedValue) {
+              students.push(studentValidation.sanitizedValue);
+            }
           }
         });
 
         resolve(students);
-      } catch (err) {
-        reject(new Error('Failed to parse Excel file. Please ensure it is a valid .xlsx or .csv file.'));
+      } catch (err: any) {
+        reject(new Error('Failed to parse Excel file. Please ensure it is a valid, uncorrupted .xlsx or .csv file.'));
       }
     };
     reader.onerror = () => reject(new Error('Error reading file.'));
@@ -55,10 +69,16 @@ export async function parseStudentsExcel(file: File): Promise<Omit<Student, 'id'
 }
 
 /**
- * Parses an uploaded Excel/CSV file into Question objects
+ * Parses an uploaded Excel/CSV file into Question objects with strict validation and sanitization
  */
 export async function parseQuestionsExcel(file: File): Promise<Omit<Question, 'id'>[]> {
   return new Promise((resolve, reject) => {
+    // 1. Validate File Metadata
+    const fileValidation = inputValidator.validateUploadedFile(file);
+    if (!fileValidation.isValid) {
+      return reject(new Error(fileValidation.error || 'Invalid file format.'));
+    }
+
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
@@ -74,7 +94,11 @@ export async function parseQuestionsExcel(file: File): Promise<Omit<Question, 'i
           const keys = Object.keys(row);
           const getVal = (possibleNames: string[]) => {
             const foundKey = keys.find((k) =>
-              possibleNames.some((p) => k.trim().toLowerCase().replace(/[^a-z0-9]/g, '') === p.toLowerCase().replace(/[^a-z0-9]/g, ''))
+              possibleNames.some(
+                (p) =>
+                  k.trim().toLowerCase().replace(/[^a-z0-9]/g, '') ===
+                  p.toLowerCase().replace(/[^a-z0-9]/g, '')
+              )
             );
             return foundKey ? String(row[foundKey]).trim() : '';
           };
@@ -95,7 +119,6 @@ export async function parseQuestionsExcel(file: File): Promise<Omit<Question, 'i
             const optD = getVal(['option d', 'optiond', 'd']);
             let rawCorrect = getVal(['correct answer', 'correctanswer', 'answer', 'correct']).toUpperCase();
 
-            // Handle if correct answer is given as the full text or 'A'/'B'/'C'/'D'
             let correct_answer: 'A' | 'B' | 'C' | 'D' = 'A';
             if (['A', 'B', 'C', 'D'].includes(rawCorrect)) {
               correct_answer = rawCorrect as 'A' | 'B' | 'C' | 'D';
@@ -107,7 +130,7 @@ export async function parseQuestionsExcel(file: File): Promise<Omit<Question, 'i
               correct_answer = 'D';
             }
 
-            questions.push({
+            const qValidation = inputValidator.validateQuestion({
               type: 'mcq',
               question: questionText,
               option_a: optA || 'Option A',
@@ -117,26 +140,37 @@ export async function parseQuestionsExcel(file: File): Promise<Omit<Question, 'i
               correct_answer,
               marks: marksNum,
               topic,
-            } as Omit<MCQQuestion, 'id'>);
+            });
+
+            if (qValidation.isValid && qValidation.sanitizedValue) {
+              questions.push(qValidation.sanitizedValue);
+            }
           } else {
             // Fill in the blank
             const rawAccepted = getVal(['accepted answers', 'acceptedanswers', 'answers', 'answer']);
             const accepted_answers = rawAccepted
-              ? rawAccepted.split(/[,;/|]+/).map((a) => a.trim()).filter(Boolean)
+              ? rawAccepted
+                  .split(/[,;/|]+/)
+                  .map((a) => a.trim())
+                  .filter(Boolean)
               : ['correct'];
 
-            questions.push({
+            const qValidation = inputValidator.validateQuestion({
               type: 'fill_in_blank',
               question: questionText,
               accepted_answers,
               marks: marksNum,
               topic,
-            } as Omit<FillInBlankQuestion, 'id'>);
+            });
+
+            if (qValidation.isValid && qValidation.sanitizedValue) {
+              questions.push(qValidation.sanitizedValue);
+            }
           }
         });
 
         resolve(questions);
-      } catch (err) {
+      } catch (err: any) {
         reject(new Error('Failed to parse Excel file. Please ensure it is a valid .xlsx or .csv file.'));
       }
     };
@@ -152,21 +186,21 @@ export function downloadStudentSampleExcel() {
   const sampleData = [
     {
       'Student ID': '2025200000117',
-      'Name': 'Sarah Connor',
-      'Batch': '101',
-      'Program': 'B.A. English Literature',
+      Name: 'Sarah Connor',
+      Batch: '101',
+      Program: 'B.A. English Literature',
     },
     {
       'Student ID': '2025200000118',
-      'Name': 'Michael Scott',
-      'Batch': '102',
-      'Program': 'B.Com. Management',
+      Name: 'Michael Scott',
+      Batch: '102',
+      Program: 'B.Com. Management',
     },
     {
       'Student ID': '2025200000119',
-      'Name': 'Pam Beesly',
-      'Batch': '103',
-      'Program': 'B.A. Fine Arts',
+      Name: 'Pam Beesly',
+      Batch: '103',
+      Program: 'B.A. Fine Arts',
     },
   ];
 
@@ -182,26 +216,26 @@ export function downloadStudentSampleExcel() {
 export function downloadQuestionSampleExcel() {
   const sampleData = [
     {
-      'Type': 'MCQ',
-      'Question': 'Choose the correct synonym for "Benevolent":',
+      Type: 'MCQ',
+      Question: 'Choose the correct synonym for "Benevolent":',
       'Option A': 'Kind',
       'Option B': 'Cruel',
       'Option C': 'Selfish',
       'Option D': 'Greedy',
       'Correct Answer': 'A',
-      'Marks': 1,
-      'Topic': 'Vocabulary',
+      Marks: 1,
+      Topic: 'Vocabulary',
     },
     {
-      'Type': 'Fill in the Blank',
-      'Question': 'Write the simple past tense of "learn":',
+      Type: 'Fill in the Blank',
+      Question: 'Write the simple past tense of "learn":',
       'Option A': '',
       'Option B': '',
       'Option C': '',
       'Option D': '',
       'Accepted Answers': 'learned, learnt',
-      'Marks': 1,
-      'Topic': 'Tenses',
+      Marks: 1,
+      Topic: 'Tenses',
     },
   ];
 
@@ -212,19 +246,19 @@ export function downloadQuestionSampleExcel() {
 }
 
 /**
- * Exports exam results to Excel file
+ * Exports exam results to Excel file with CSV / Spreadsheet Formula Injection Protection
  */
 export function exportResultsToExcel(results: ExamResult[], filenamePrefix = 'Exam_Results') {
   const exportData = results.map((r) => {
     const isDemo = isDemoStudent(r.student_id, r.student_name);
     return {
       'Exam Mode': isDemo ? 'Demo Mode' : 'Actual Student',
-      'Student ID': r.student_id,
-      'Name': r.student_name,
-      'Roll': r.roll,
-      'Course': r.course,
-      'Score': `${r.score} / ${r.total_possible_score}`,
-      'Percentage': `${Math.round((r.score / (r.total_possible_score || 10)) * 100)}%`,
+      'Student ID': inputValidator.sanitizeForSpreadsheet(r.student_id),
+      Name: inputValidator.sanitizeForSpreadsheet(r.student_name),
+      Roll: inputValidator.sanitizeForSpreadsheet(r.roll),
+      Course: inputValidator.sanitizeForSpreadsheet(r.course),
+      Score: `${r.score} / ${r.total_possible_score}`,
+      Percentage: `${Math.round((r.score / (r.total_possible_score || 10)) * 100)}%`,
       'Correct Answers': r.correct_count,
       'Wrong Answers': r.wrong_count,
       'Submitted At': new Date(r.submitted_at).toLocaleString(),
@@ -251,13 +285,13 @@ export function exportStudentRosterWithResultsToExcel(students: Student[], resul
       const pct = Math.round((res.score / (res.total_possible_score || 10)) * 100);
       return {
         'Account Type': isDemo ? 'Demo Mode' : 'Actual Student',
-        'Student ID': s.student_id,
-        'Name': s.name,
-        'Batch': s.roll,
-        'Program': s.course,
+        'Student ID': inputValidator.sanitizeForSpreadsheet(s.student_id),
+        Name: inputValidator.sanitizeForSpreadsheet(s.name),
+        Batch: inputValidator.sanitizeForSpreadsheet(s.roll),
+        Program: inputValidator.sanitizeForSpreadsheet(s.course),
         'Exam Status': 'Completed',
         'Score Obtained': `${res.score} / ${res.total_possible_score}`,
-        'Percentage': `${pct}%`,
+        Percentage: `${pct}%`,
         'Correct Answers': res.correct_count,
         'Wrong Answers': res.wrong_count,
         'Submission Time': new Date(res.submitted_at).toLocaleString(),
@@ -265,19 +299,18 @@ export function exportStudentRosterWithResultsToExcel(students: Student[], resul
     }
     return {
       'Account Type': isDemo ? 'Demo Mode' : 'Actual Student',
-      'Student ID': s.student_id,
-      'Name': s.name,
-      'Batch': s.roll,
-      'Program': s.course,
+      'Student ID': inputValidator.sanitizeForSpreadsheet(s.student_id),
+      Name: inputValidator.sanitizeForSpreadsheet(s.name),
+      Batch: inputValidator.sanitizeForSpreadsheet(s.roll),
+      Program: inputValidator.sanitizeForSpreadsheet(s.course),
       'Exam Status': 'Pending',
       'Score Obtained': 'N/A',
-      'Percentage': 'N/A',
+      Percentage: 'N/A',
       'Correct Answers': 'N/A',
       'Wrong Answers': 'N/A',
       'Submission Time': 'N/A',
     };
   });
-
 
   const worksheet = XLSX.utils.json_to_sheet(exportData);
   const workbook = XLSX.utils.book_new();

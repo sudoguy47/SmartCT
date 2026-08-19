@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Search, UserCheck, AlertCircle, ArrowRight, CheckCircle2, History, Clock, FileText, Lock, X, Maximize2, ShieldCheck, Sparkles, RefreshCw } from 'lucide-react';
+import { Search, UserCheck, AlertCircle, ArrowRight, CheckCircle2, History, Clock, FileText, Lock, X, Maximize2, ShieldCheck, ShieldAlert, Sparkles, RefreshCw } from 'lucide-react';
 import { Student, ExamResult, ExamStatus } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
+import { abuseProtectionService } from '../../services/abuseProtectionService';
+import { inputValidator } from '../../services/inputValidator';
 import { requestFullscreenMode, checkIsFullscreen } from '../../utils/fullscreenUtils';
 import { createAndSaveDemoStudent } from '../../utils/demoUtils';
 
@@ -19,6 +21,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
   const [foundStudent, setFoundStudent] = useState<Student | null>(null);
   const [existingResult, setExistingResult] = useState<ExamResult | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  
+  // Anti-Bot & Abuse Defense States
+  const [formMountedAt] = useState<number>(() => Date.now());
+  const [honeypotTrap, setHoneypotTrap] = useState<string>('');
+  const [rateLimitCooldown, setRateLimitCooldown] = useState<number>(0);
 
   // Fullscreen state
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() => checkIsFullscreen());
@@ -58,6 +65,20 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
   }, []);
 
   useEffect(() => {
+    if (rateLimitCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setRateLimitCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [rateLimitCooldown]);
+
+  useEffect(() => {
     const handleFSChange = () => {
       setIsFullscreen(checkIsFullscreen());
     };
@@ -83,15 +104,40 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
     setFoundStudent(null);
     setExistingResult(null);
 
-    const trimmed = studentIdInput.trim();
-    if (!trimmed) {
-      setErrorMsg('Please enter your Student ID.');
+    // 1. Anti-Bot Honeypot Defense
+    if (!abuseProtectionService.validateHoneypot(honeypotTrap, 'student_portal_lookup')) {
+      setErrorMsg('Automated script activity detected. Request rejected.');
       return;
     }
 
-    const student = storageService.findStudentById(trimmed);
+    // 2. Human Interaction Timing Check (Min 300ms)
+    if (!abuseProtectionService.validateHumanTiming(formMountedAt, 300, 'student_portal_lookup')) {
+      setErrorMsg('Submission too rapid. Please try again.');
+      return;
+    }
+
+    // 3. Strict Input Validation & SQL/Command Injection Filter
+    const idValidation = inputValidator.validateStudentId(studentIdInput);
+    if (!idValidation.isValid || !idValidation.sanitizedValue) {
+      setErrorMsg(idValidation.error || 'Please enter a valid Student ID.');
+      return;
+    }
+
+    const cleanId = idValidation.sanitizedValue;
+
+    // 4. Multi-Bucket Rate Limiter (Max 8 queries / 30s)
+    const rateStatus = abuseProtectionService.consumeToken('student_lookup');
+    if (!rateStatus.isAllowed) {
+      setRateLimitCooldown(rateStatus.retryAfterSeconds);
+      setErrorMsg(`Too many queries. Abuse defense active. Please wait ${rateStatus.retryAfterSeconds} seconds.`);
+      return;
+    }
+
+    const student = storageService.findStudentById(cleanId);
 
     if (student) {
+      // Reset rate counter on valid match
+      abuseProtectionService.resetBucket('student_lookup');
       setFoundStudent(student);
       const res = storageService.getResultForStudent(student.student_id);
       if (res) {
@@ -99,7 +145,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
       }
       setShowModal(true);
     } else {
-      setErrorMsg(`No student found with ID "${trimmed}". Please check and try again.`);
+      setErrorMsg(`No student found with ID "${cleanId}". Please check and try again.`);
     }
   };
 
@@ -120,6 +166,20 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
         </div>
 
         <form onSubmit={handleSearch} className="space-y-4">
+          {/* Invisible Anti-Bot Honeypot Field */}
+          <div className="hidden" aria-hidden="true" style={{ display: 'none' }}>
+            <label htmlFor="_portal_hp">Leave this blank</label>
+            <input
+              id="_portal_hp"
+              type="text"
+              name="_portal_hp"
+              value={honeypotTrap}
+              onChange={(e) => setHoneypotTrap(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </div>
+
           <div>
             <label htmlFor="student-id-input" className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
               Student ID Number
@@ -129,6 +189,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                 id="student-id-input"
                 type="text"
                 inputMode="numeric"
+                disabled={rateLimitCooldown > 0}
                 value={studentIdInput}
                 onChange={(e) => {
                   setStudentIdInput(e.target.value);
@@ -140,7 +201,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                 autoCapitalize="off"
                 spellCheck={false}
                 /* font-size 16px prevents iOS auto-zoom on focus */
-                className="w-full pl-11 pr-4 bg-zinc-950/80 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono tracking-wide"
+                className="w-full pl-11 pr-4 bg-zinc-950/80 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono tracking-wide disabled:opacity-50"
                 style={{ fontSize: '16px', paddingTop: '14px', paddingBottom: '14px' }}
               />
               <Search className="w-5 h-5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -151,10 +212,19 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
             <button
               type="submit"
               id="verify-student-btn"
-              className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+              disabled={rateLimitCooldown > 0}
+              className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
               style={{ paddingTop: '14px', paddingBottom: '14px' }}
             >
-              Verify Identity <ArrowRight className="w-4 h-4" />
+              {rateLimitCooldown > 0 ? (
+                <>
+                  <Clock className="w-4 h-4 text-amber-400 animate-spin" /> Cooldown Active ({rateLimitCooldown}s)
+                </>
+              ) : (
+                <>
+                  Verify Identity &amp; Search <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </form>
@@ -165,7 +235,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
           <div className="mt-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-200 text-sm flex items-start gap-3 animate-in fade-in">
             <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold">Verification Failed</p>
+              <p className="font-bold">Verification Notice</p>
               <p className="text-xs text-rose-300/80 mt-0.5">{errorMsg}</p>
             </div>
           </div>

@@ -7,10 +7,12 @@ import { StudentPortal } from './components/student/StudentPortal';
 import { ExamRunner } from './components/student/ExamRunner';
 import { ResultView } from './components/student/ResultView';
 import { AdminLogin } from './components/admin/AdminLogin';
+import { AdminResetPassword } from './components/admin/AdminResetPassword';
 import { AdminDashboardLayout } from './components/admin/AdminDashboardLayout';
 import { Student, Question, ExamResult } from './types';
 import { storageService, subscribeStorage } from './services/storageService';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
+import { authService } from './services/authService';
 
 export default function App() {
   const navigate = useNavigate();
@@ -49,6 +51,52 @@ export default function App() {
     return () => unsubscribe();
   }, [refreshData]);
 
+  // Check initial Supabase authentication session & setup Auth Listener
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase) return;
+
+    // Check active existing session on app startup
+    const checkInitialSession = async () => {
+      const user = await authService.getCurrentUser();
+      if (user && authService.isEmailVerified(user)) {
+        setAdminLoggedIn(true);
+      } else {
+        setAdminLoggedIn(false);
+      }
+    };
+
+    checkInitialSession();
+
+    // Subscribe to Auth State Changes (e.g. multi-tab login/logout, token refresh, password recovery)
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user && authService.isEmailVerified(session.user)) {
+        setAdminLoggedIn(true);
+      } else if (event === 'SIGNED_OUT') {
+        setAdminLoggedIn(false);
+      }
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  // Admin Inactivity / Idle Timeout Security Monitor (30 Minutes)
+  useEffect(() => {
+    if (!adminLoggedIn) return;
+
+    const stopMonitor = authService.initInactivityMonitor(() => {
+      authService.signOut();
+      setAdminLoggedIn(false);
+      showToast('error', 'Admin session expired due to 30 minutes of inactivity. Please sign in again.');
+      navigate('/admin/login');
+    });
+
+    return () => {
+      stopMonitor();
+    };
+  }, [adminLoggedIn, showToast, navigate]);
+
   const handleStartExam = (student: Student) => {
     const existing = storageService.getResultForStudent(student.student_id);
     if (existing) {
@@ -72,12 +120,11 @@ export default function App() {
     navigate('/result', { replace: true });
   };
 
-  const handleAdminLogout = () => {
-    if (isSupabaseConfigured() && supabase) {
-      supabase.auth.signOut().catch(() => {});
-    }
+  const handleAdminLogout = async () => {
+    await authService.signOut();
     setAdminLoggedIn(false);
-    showToast('info', 'Admin logged out.');
+    showToast('info', 'Admin logged out securely.');
+    navigate('/admin/login');
   };
 
   return (
@@ -152,11 +199,15 @@ export default function App() {
                 <AdminLogin
                   onLoginSuccess={() => {
                     setAdminLoggedIn(true);
-                    showToast('success', 'Logged in as Admin.');
+                    showToast('success', 'Logged in securely as Administrator.');
                   }}
                 />
               )
             }
+          />
+          <Route
+            path="/admin/reset-password"
+            element={<AdminResetPassword />}
           />
           <Route
             path="/admin"

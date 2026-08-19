@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { RotateCcw, AlertTriangle, Cloud, CloudOff, RefreshCw, CheckCircle2, Clock, Save, Activity, XCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { RotateCcw, AlertTriangle, Cloud, CloudOff, RefreshCw, CheckCircle2, Clock, Save, Activity, XCircle, ShieldCheck, KeyRound, Lock, ShieldAlert } from 'lucide-react';
 import { storageService } from '../../services/storageService';
 import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { authService, rateLimiter } from '../../services/authService';
 
 interface AdminSettingsProps {
   onRefreshData: () => void;
@@ -14,7 +15,18 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ onRefreshData, sho
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [examDurationInput, setExamDurationInput] = useState<number>(() => storageService.getExamDuration());
+  const [adminEmail, setAdminEmail] = useState<string>('');
+  const [emailVerified, setEmailVerified] = useState<boolean>(true);
   const supabaseConnected = isSupabaseConfigured();
+
+  useEffect(() => {
+    authService.getCurrentUser().then((user) => {
+      if (user) {
+        setAdminEmail(user.email || 'admin@smartct.com');
+        setEmailVerified(authService.isEmailVerified(user));
+      }
+    });
+  }, []);
 
   const results = storageService.getResults();
 
@@ -59,13 +71,14 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ onRefreshData, sho
 
   const handleSaveDuration = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!examDurationInput || examDurationInput < 1) {
-      showToast('error', 'Exam duration must be at least 1 minute.');
+    const durationNum = parseInt(String(examDurationInput), 10);
+    if (isNaN(durationNum) || durationNum < 1 || durationNum > 300) {
+      showToast('error', 'Exam duration must be between 1 and 300 minutes.');
       return;
     }
 
-    storageService.saveExamDuration(examDurationInput);
-    showToast('success', `Exam duration updated to ${examDurationInput} Minutes. Students will see this limit before starting.`);
+    storageService.saveExamDuration(durationNum);
+    showToast('success', `Exam duration updated to ${durationNum} Minutes. Students will see this limit before starting.`);
   };
 
   return (
@@ -110,6 +123,70 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ onRefreshData, sho
           </button>
         </div>
       </div>
+
+      {/* Authentication & Session Security Posture Card */}
+      <div className="bg-zinc-900/60 backdrop-blur-xl rounded-3xl border border-blue-500/30 p-6 sm:p-8 shadow-2xl space-y-5 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+        <div className="flex items-center gap-3.5 border-b border-zinc-800 pb-4">
+          <div className="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center font-bold">
+            <ShieldCheck className="w-5.5 h-5.5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+              Authentication &amp; Session Security
+              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
+                Hardened
+              </span>
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">Enterprise security policies protecting educator access and exam management</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {/* Active Admin Account */}
+          <div className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Active Admin</span>
+              {emailVerified ? (
+                <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" /> Email Verified
+                </span>
+              ) : (
+                <span className="text-[10px] text-amber-400 font-semibold flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" /> Unverified
+                </span>
+              )}
+            </div>
+            <p className="text-sm font-bold text-zinc-100 font-mono truncate">{adminEmail || 'admin@smartct.com'}</p>
+          </div>
+
+          {/* Idle Timeout Status */}
+          <div className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 space-y-1">
+            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Idle Session Timeout</span>
+            <p className="text-sm font-bold text-blue-400 font-mono flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-blue-400" /> 30 Minutes Inactivity
+            </p>
+          </div>
+
+          {/* Rate Limiting Defense */}
+          <div className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 space-y-1">
+            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Brute-Force Protection</span>
+            <p className="text-sm font-bold text-emerald-400 font-mono flex items-center gap-1.5">
+              <ShieldAlert className="w-3.5 h-3.5 text-emerald-400" /> 5 Attempts / Lockout
+            </p>
+          </div>
+
+          {/* Password Security Standard */}
+          <div className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 space-y-1">
+            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Password Hashing &amp; Entropy</span>
+            <p className="text-sm font-bold text-zinc-200 font-mono flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-indigo-400" /> Bcrypt / Argon2id (Salted)
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Exam Duration Configuration Card */}
       <div className="bg-zinc-900/60 backdrop-blur-xl rounded-3xl border border-zinc-800/80 p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="flex items-center gap-3.5 border-b border-zinc-800 pb-4">

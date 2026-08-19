@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, XCircle, Award, ArrowLeft, BookOpen, Lock, Home, Sparkles, Download } from 'lucide-react';
+import { CheckCircle2, XCircle, Award, ArrowLeft, BookOpen, Lock, Home, Sparkles, Download, ShieldAlert } from 'lucide-react';
 import { ExamResult, ExamStatus } from '../../types';
-
 import { storageService, subscribeStorage } from '../../services/storageService';
+import { authService } from '../../services/authService';
 import { downloadResultPDF } from '../../utils/pdfUtils';
 
 interface ResultViewProps {
@@ -49,7 +49,12 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
     navigate('/student?demo=true');
   };
 
-  if (examStatus === 'closed') {
+  const persistedStudent = storageService.getPersistedStudent();
+  const isOwner = persistedStudent?.student_id?.trim().toLowerCase() === result.student_id?.trim().toLowerCase();
+  const isAdmin = authService.isAdminSessionCached();
+  const isAuthorized = isOwner || resultsPublished || isAdmin;
+
+  if (examStatus === 'closed' && !isAdmin) {
     return (
       <div className="max-w-md mx-auto px-4 py-12 text-center space-y-5">
         <div className="bg-zinc-900/80 backdrop-blur-xl rounded-3xl border border-amber-500/30 p-8 shadow-2xl space-y-4">
@@ -73,7 +78,27 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
     );
   }
 
-
+  if (!isAuthorized) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-12 text-center space-y-4">
+        <div className="bg-zinc-900/70 p-6 rounded-3xl border border-zinc-800 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h3 className="text-lg font-bold text-zinc-100">Result Access Restricted</h3>
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            Detailed examination results for other candidates are private and cannot be accessed before the administrator publishes the final results.
+          </p>
+          <button
+            onClick={handleReturnHome}
+            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all mt-2 cursor-pointer"
+          >
+            Return to Portal Home
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     /* pb-24 to avoid content hidden behind sticky bottom bar */
     <div className="max-w-2xl mx-auto px-4 py-5 sm:py-8 space-y-5 pb-24">

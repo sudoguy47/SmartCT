@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LayoutDashboard, Users, HelpCircle, FileText, Settings, ShieldCheck, Menu, X, ShieldAlert, GraduationCap, MoreVertical, SlidersHorizontal } from 'lucide-react';
+import { LayoutDashboard, Users, HelpCircle, FileText, Settings, ShieldCheck, Menu, X, ShieldAlert, GraduationCap, MoreVertical, SlidersHorizontal, Activity } from 'lucide-react';
 import { Student, Question, ExamResult, ActiveExamSession } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
 import { DashboardOverview } from './DashboardOverview';
@@ -7,6 +7,7 @@ import { StudentManagement } from './StudentManagement';
 import { QuestionBank } from './QuestionBank';
 import { ResultsManagement } from './ResultsManagement';
 import { AntiCheatMonitor } from './AntiCheatMonitor';
+import { SecurityAuditLogs } from './SecurityAuditLogs';
 import { AdminSettings } from './AdminSettings';
 import { ExamControl } from './ExamControl';
 import { isDemoStudent } from '../../utils/demoUtils';
@@ -19,7 +20,7 @@ interface AdminDashboardLayoutProps {
   showToast: (type: 'success' | 'error' | 'info', text: string) => void;
 }
 
-export type AdminTab = 'dashboard' | 'examcontrol' | 'anticheat' | 'students' | 'questions' | 'results' | 'settings';
+export type AdminTab = 'dashboard' | 'examcontrol' | 'anticheat' | 'students' | 'questions' | 'results' | 'security' | 'settings';
 
 export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
   students,
@@ -62,6 +63,7 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
     { id: 'students' as AdminTab, label: 'Students', icon: Users, badge: String(students.length) },
     { id: 'questions' as AdminTab, label: 'Question Bank', icon: HelpCircle, badge: String(questions.length) },
     { id: 'results' as AdminTab, label: 'Results', icon: FileText, badge: String(actualResults.length) },
+    { id: 'security' as AdminTab, label: 'Security & Logs', icon: ShieldCheck },
     { id: 'settings' as AdminTab, label: 'Settings', icon: Settings },
   ];
 
@@ -324,6 +326,8 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
               showToast={showToast}
             />
           )}
+
+          {activeTab === 'security' && <SecurityAuditLogs />}
 
           {activeTab === 'settings' && (
             <AdminSettings onRefreshData={onRefreshData} showToast={showToast} />

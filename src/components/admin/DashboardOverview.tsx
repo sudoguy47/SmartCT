@@ -8,7 +8,7 @@ interface DashboardOverviewProps {
   students: Student[];
   questions: Question[];
   results: ExamResult[];
-  onNavigateTab: (tab: 'students' | 'questions' | 'results' | 'anticheat' | 'settings') => void;
+  onNavigateTab: (tab: 'students' | 'questions' | 'results' | 'anticheat' | 'security' | 'settings') => void;
 }
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({

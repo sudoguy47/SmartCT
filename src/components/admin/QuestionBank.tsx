@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { Search, Plus, Upload, Download, Edit3, Trash2, HelpCircle, FileSpreadsheet, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, Plus, Upload, Download, Edit3, Trash2, HelpCircle, FileSpreadsheet, CheckCircle2, Sparkles, Bot, Clock, ShieldAlert, Wand2, Loader2, X } from 'lucide-react';
 import { Question, MCQQuestion, FillInBlankQuestion } from '../../types';
 import { storageService } from '../../services/storageService';
 import { parseQuestionsExcel, downloadQuestionSampleExcel } from '../../utils/excelUtils';
+import { aiQuestionService } from '../../services/aiQuestionService';
+import { abuseProtectionService } from '../../services/abuseProtectionService';
+import { inputValidator } from '../../services/inputValidator';
 
 interface QuestionBankProps {
   questions: Question[];
@@ -24,6 +27,18 @@ export const QuestionBank: React.FC<QuestionBankProps> = ({
   const [questionToDelete, setQuestionToDelete] = useState<Question | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
+  // AI Generator Modal State (Protected with Anti-Bot & Rate Limiting)
+  const [showAiModal, setShowAiModal] = useState(false);
+  const [aiTopic, setAiTopic] = useState('Gerunds, Participles, and Infinitives');
+  const [aiCount, setAiCount] = useState(5);
+  const [aiType, setAiType] = useState<'mcq' | 'fill_in_blank'>('mcq');
+  const [aiMarks, setAiMarks] = useState(0.5);
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiCooldown, setAiCooldown] = useState(0);
+  const [aiHoneypot, setAiHoneypot] = useState('');
+  const [aiMountedAt, setAiMountedAt] = useState<number>(() => Date.now());
+
   // Question Form Fields
   const [formType, setFormType] = useState<'mcq' | 'fill_in_blank'>('mcq');
   const [formQuestion, setFormQuestion] = useState('');
@@ -39,6 +54,64 @@ export const QuestionBank: React.FC<QuestionBankProps> = ({
 
   // Fill in Blank Specific
   const [acceptedAnswersStr, setAcceptedAnswersStr] = useState('');
+
+  useEffect(() => {
+    if (aiCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setAiCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [aiCooldown]);
+
+  const openAiModal = () => {
+    setAiMountedAt(Date.now());
+    setAiHoneypot('');
+    setAiError('');
+    setShowAiModal(true);
+  };
+
+  const handleGenerateAi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAiError('');
+    setIsAiGenerating(true);
+
+    try {
+      const res = await aiQuestionService.generateQuestions({
+        topic: aiTopic,
+        count: aiCount,
+        type: aiType,
+        marks: aiMarks,
+        honeypotTrap: aiHoneypot,
+        mountedAt: aiMountedAt,
+      });
+
+      if (!res.success) {
+        setAiError(res.error || 'Failed to generate questions.');
+        if (res.retryAfterSeconds) {
+          setAiCooldown(res.retryAfterSeconds);
+        }
+        setIsAiGenerating(false);
+        return;
+      }
+
+      if (res.questions && res.questions.length > 0) {
+        const added = storageService.bulkAddQuestions(res.questions);
+        showToast('success', `AI successfully generated and added ${added} question(s) to the bank!`);
+        setShowAiModal(false);
+        onRefreshData();
+      }
+    } catch (err: any) {
+      setAiError(err.message || 'An unexpected error occurred.');
+    } finally {
+      setIsAiGenerating(false);
+    }
+  };
 
   const filteredQuestions = questions.filter((q) => {
     const matchesSearch =
@@ -86,63 +159,44 @@ export const QuestionBank: React.FC<QuestionBankProps> = ({
 
   const handleSaveQuestion = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formQuestion.trim()) {
-      showToast('error', 'Question text is required.');
+
+    let rawQuestionData: any;
+    if (formType === 'mcq') {
+      rawQuestionData = {
+        type: 'mcq',
+        question: formQuestion,
+        option_a: optA,
+        option_b: optB,
+        option_c: optC,
+        option_d: optD,
+        correct_answer: correctKey,
+        marks: Number(formMarks) || 0.5,
+        topic: formTopic || 'General English',
+      };
+    } else {
+      rawQuestionData = {
+        type: 'fill_in_blank',
+        question: formQuestion,
+        accepted_answers: acceptedAnswersStr,
+        marks: Number(formMarks) || 0.5,
+        topic: formTopic || 'General English',
+      };
+    }
+
+    const qValidation = inputValidator.validateQuestion(rawQuestionData);
+    if (!qValidation.isValid || !qValidation.sanitizedValue) {
+      showToast('error', qValidation.error || 'Invalid question information.');
       return;
     }
 
-    if (formType === 'mcq') {
-      if (!optA.trim() || !optB.trim() || !optC.trim() || !optD.trim()) {
-        showToast('error', 'All 4 options (A, B, C, D) are required for MCQ questions.');
-        return;
-      }
+    const cleanData = qValidation.sanitizedValue;
 
-      const mcqData: Omit<MCQQuestion, 'id'> = {
-        type: 'mcq',
-        question: formQuestion.trim(),
-        option_a: optA.trim(),
-        option_b: optB.trim(),
-        option_c: optC.trim(),
-        option_d: optD.trim(),
-        correct_answer: correctKey,
-        marks: Number(formMarks) || 1,
-        topic: formTopic.trim() || 'General',
-      };
-
-      if (editingQuestion) {
-        storageService.updateQuestion({ ...mcqData, id: editingQuestion.id });
-        showToast('success', 'Question updated successfully.');
-      } else {
-        storageService.addQuestion(mcqData as any);
-        showToast('success', 'New MCQ Question added.');
-      }
+    if (editingQuestion) {
+      storageService.updateQuestion({ ...cleanData, id: editingQuestion.id } as Question);
+      showToast('success', 'Question updated successfully.');
     } else {
-      // Fill in the blank
-      const answersArr = acceptedAnswersStr
-        .split(/[,;/]+/)
-        .map((a) => a.trim())
-        .filter(Boolean);
-
-      if (answersArr.length === 0) {
-        showToast('error', 'Please provide at least one accepted answer for fill-in-the-blank.');
-        return;
-      }
-
-      const fillData: Omit<FillInBlankQuestion, 'id'> = {
-        type: 'fill_in_blank',
-        question: formQuestion.trim(),
-        accepted_answers: answersArr,
-        marks: Number(formMarks) || 1,
-        topic: formTopic.trim() || 'General',
-      };
-
-      if (editingQuestion) {
-        storageService.updateQuestion({ ...fillData, id: editingQuestion.id });
-        showToast('success', 'Question updated successfully.');
-      } else {
-        storageService.addQuestion(fillData as any);
-        showToast('success', 'New Fill-in-Blank Question added.');
-      }
+      storageService.addQuestion(cleanData as any);
+      showToast('success', `New ${cleanData.type === 'mcq' ? 'MCQ' : 'Fill-in-Blank'} Question added.`);
     }
 
     setShowAddModal(false);
@@ -227,6 +281,13 @@ export const QuestionBank: React.FC<QuestionBankProps> = ({
             className="text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-blue-600/25 flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Add Question
+          </button>
+
+          <button
+            onClick={openAiModal}
+            className="text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-purple-600/25 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" /> AI Generator
           </button>
 
           <button
@@ -615,6 +676,162 @@ export const QuestionBank: React.FC<QuestionBankProps> = ({
           </div>
         </div>
       )}
+      {/* AI Question Generator Modal (With Anti-Bot & Rate Limiting) */}
+      {showAiModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-500 via-indigo-500 to-blue-500" />
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center font-bold shadow-lg shadow-purple-500/10">
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+                    AI Question Generator
+                  </h3>
+                  <p className="text-xs text-zinc-400">Generate grammar questions with rate-limiting &amp; bot protection</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiModal(false)}
+                className="text-zinc-500 hover:text-zinc-300 p-1.5 rounded-xl hover:bg-zinc-800 transition-all cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGenerateAi} className="space-y-4">
+              {/* Anti-Bot Honeypot */}
+              <div className="hidden" aria-hidden="true" style={{ display: 'none' }}>
+                <input
+                  type="text"
+                  name="_ai_hp"
+                  value={aiHoneypot}
+                  onChange={(e) => setAiHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+              </div>
+
+              {/* Topic Selector */}
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  English Grammar Topic
+                </label>
+                <select
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                  className="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                >
+                  <option value="Gerunds, Participles, and Infinitives">Gerunds, Participles, and Infinitives</option>
+                  <option value="Subject-Verb Agreement & Concord">Subject-Verb Agreement &amp; Concord</option>
+                  <option value="Modal Auxiliaries & Conditionals">Modal Auxiliaries &amp; Conditionals</option>
+                  <option value="Active & Passive Voice in Academic Context">Active &amp; Passive Voice in Academic Context</option>
+                  <option value="Prepositions & Collocations">Prepositions &amp; Collocations</option>
+                  <option value="Subjunctive Mood & Inversion">Subjunctive Mood &amp; Inversion</option>
+                  <option value="Parallel Structure & Dangling Modifiers">Parallel Structure &amp; Dangling Modifiers</option>
+                </select>
+              </div>
+
+              {/* Question Type & Marks */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Question Format</label>
+                  <select
+                    value={aiType}
+                    onChange={(e) => setAiType(e.target.value as any)}
+                    className="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  >
+                    <option value="mcq">MCQ (4 Options)</option>
+                    <option value="fill_in_blank">Fill in the Blank</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Marks Per Question</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max="10"
+                    value={aiMarks}
+                    onChange={(e) => setAiMarks(parseFloat(e.target.value) || 0.5)}
+                    className="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-purple-500 font-bold"
+                  />
+                </div>
+              </div>
+
+              {/* Question Count Slider */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-zinc-300">Number of Questions to Generate</label>
+                  <span className="text-xs font-mono font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-lg border border-purple-500/20">
+                    {aiCount} Questions
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="10"
+                  value={aiCount}
+                  onChange={(e) => setAiCount(parseInt(e.target.value, 10))}
+                  className="w-full accent-purple-500 bg-zinc-800 rounded-lg cursor-pointer"
+                />
+              </div>
+
+              {/* Abuse & Rate Limiting Notice */}
+              <div className="bg-zinc-950/60 p-3 rounded-xl border border-zinc-800 text-[11px] text-zinc-400 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5 text-purple-400" /> Rate Quota: Max 5 calls/min
+                </span>
+                <span className="text-emerald-400 font-mono text-[10px]">Protected by Anti-Abuse</span>
+              </div>
+
+              {/* Error / Cooldown Alert */}
+              {aiError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{aiError}</span>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAiModal(false)}
+                  className="flex-1 py-2.5 border border-zinc-800 text-zinc-300 text-xs font-semibold rounded-xl hover:bg-zinc-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isAiGenerating || aiCooldown > 0}
+                  className="flex-1 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-lg shadow-purple-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {isAiGenerating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-purple-200" /> Generating...
+                    </>
+                  ) : aiCooldown > 0 ? (
+                    <>
+                      <Clock className="w-4 h-4 text-amber-400 animate-spin" /> Cooldown ({aiCooldown}s)
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="w-4 h-4" /> Generate &amp; Add to Bank
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Question Delete Modal */}
       {questionToDelete && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">

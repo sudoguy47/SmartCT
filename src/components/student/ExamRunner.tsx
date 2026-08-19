@@ -5,6 +5,7 @@ import { Student, ExamQuestionState, ExamResult } from '../../types';
 import { generateExamSession, gradeExam } from '../../utils/examUtils';
 import { storageService, subscribeStorage } from '../../services/storageService';
 import { requestFullscreenMode, checkIsFullscreen } from '../../utils/fullscreenUtils';
+import { inputValidator } from '../../services/inputValidator';
 
 interface ExamRunnerProps {
   student: Student;
@@ -421,9 +422,10 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({ student, onFinishExam })
   }, [examStates, student]);
 
   const handleAnswerSelect = (questionId: string, answerValue: string) => {
+    const sanitizedAnswer = inputValidator.validateStudentAnswer(answerValue);
     setUserAnswers((prev) => ({
       ...prev,
-      [questionId]: answerValue,
+      [questionId]: sanitizedAnswer,
     }));
   };
 
