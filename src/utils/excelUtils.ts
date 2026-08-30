@@ -252,7 +252,7 @@ export function exportResultsToExcel(results: ExamResult[], filenamePrefix = 'Ex
   const exportData = results.map((r) => {
     const isDemo = isDemoStudent(r.student_id, r.student_name);
     return {
-      'Exam Mode': isDemo ? 'Demo Mode' : 'Actual Student',
+      'Exam Mode': isDemo ? 'Demo' : 'Standard',
       'Student ID': inputValidator.sanitizeForSpreadsheet(r.student_id),
       Name: inputValidator.sanitizeForSpreadsheet(r.student_name),
       Roll: inputValidator.sanitizeForSpreadsheet(r.roll),
@@ -284,7 +284,7 @@ export function exportStudentRosterWithResultsToExcel(students: Student[], resul
     if (res) {
       const pct = Math.round((res.score / (res.total_possible_score || 10)) * 100);
       return {
-        'Account Type': isDemo ? 'Demo Mode' : 'Actual Student',
+        'Account Type': isDemo ? 'Demo' : 'Standard',
         'Student ID': inputValidator.sanitizeForSpreadsheet(s.student_id),
         Name: inputValidator.sanitizeForSpreadsheet(s.name),
         Batch: inputValidator.sanitizeForSpreadsheet(s.roll),
@@ -298,7 +298,7 @@ export function exportStudentRosterWithResultsToExcel(students: Student[], resul
       };
     }
     return {
-      'Account Type': isDemo ? 'Demo Mode' : 'Actual Student',
+      'Account Type': isDemo ? 'Demo' : 'Standard',
       'Student ID': inputValidator.sanitizeForSpreadsheet(s.student_id),
       Name: inputValidator.sanitizeForSpreadsheet(s.name),
       Batch: inputValidator.sanitizeForSpreadsheet(s.roll),

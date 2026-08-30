@@ -99,10 +99,10 @@ export const ResultsManagement: React.FC<ResultsManagementProps> = ({ results, o
             type="button"
             onClick={handleDownloadHighestPDF}
             disabled={actualResults.length === 0}
-            className="text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-            title="Download PDF for Highest Scoring Student (Random Tie)"
+            className="text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-white px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            title="Download PDF for Highest Scoring Student"
           >
-            <Award className="w-3.5 h-3.5" /> Highest PDF
+            <Award className="w-3.5 h-3.5 text-zinc-400" /> Highest PDF
           </button>
 
           {/* Average PDF */}
@@ -110,10 +110,10 @@ export const ResultsManagement: React.FC<ResultsManagementProps> = ({ results, o
             type="button"
             onClick={handleDownloadAveragePDF}
             disabled={actualResults.length === 0}
-            className="text-xs font-semibold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-white px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             title="Download PDF for Average Scoring Student"
           >
-            <BarChart3 className="w-3.5 h-3.5" /> Average PDF
+            <BarChart3 className="w-3.5 h-3.5 text-zinc-400" /> Average PDF
           </button>
 
           {/* Marginal PDF */}
@@ -121,19 +121,19 @@ export const ResultsManagement: React.FC<ResultsManagementProps> = ({ results, o
             type="button"
             onClick={handleDownloadMarginalPDF}
             disabled={actualResults.length === 0}
-            className="text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-white px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             title="Download PDF for Marginal (41%+) Student"
           >
-            <Sparkles className="w-3.5 h-3.5" /> Marginal (41%+) PDF
+            <Sparkles className="w-3.5 h-3.5 text-zinc-400" /> Marginal PDF
           </button>
 
           {/* Export to Excel */}
           <button
             onClick={() => exportResultsToExcel(actualResults, 'Student_Examination_Results')}
             disabled={actualResults.length === 0}
-            className="text-xs font-bold bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-white px-3.5 py-2 rounded-xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 hover:text-white px-3.5 py-2 rounded-xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <Download className="w-3.5 h-3.5" /> Export to Excel
+            <Download className="w-3.5 h-3.5 text-zinc-400" /> Export to Excel
           </button>
         </div>
       </div>
@@ -268,13 +268,9 @@ export const ResultsManagement: React.FC<ResultsManagementProps> = ({ results, o
                   <span className="text-xs font-semibold uppercase tracking-wider text-blue-400">
                     Detailed Answer Sheet Breakdown
                   </span>
-                  {isDemoStudent(selectedResult.student_id, selectedResult.student_name) ? (
+                  {isDemoStudent(selectedResult.student_id, selectedResult.student_name) && (
                     <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 inline-flex items-center gap-1">
                       <Sparkles className="w-2.5 h-2.5" /> Demo Mode
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 inline-flex items-center gap-1">
-                      <GraduationCap className="w-2.5 h-2.5" /> Actual Student
                     </span>
                   )}
                 </div>

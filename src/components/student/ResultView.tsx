@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, XCircle, Award, ArrowLeft, BookOpen, Lock, Home, Sparkles, Download, ShieldAlert } from 'lucide-react';
-import { ExamResult, ExamStatus } from '../../types';
+import { ExamResult } from '../../types';
 import { storageService, subscribeStorage } from '../../services/storageService';
 import { authService } from '../../services/authService';
 import { downloadResultPDF } from '../../utils/pdfUtils';
@@ -17,12 +17,10 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
   const isPassed = percentage >= 50;
 
   const [resultsPublished, setResultsPublished] = useState<boolean>(() => storageService.getResultsPublished());
-  const [examStatus, setExamStatus] = useState<ExamStatus>(() => storageService.getExamStatus());
 
   useEffect(() => {
     const updatePublished = () => {
       setResultsPublished(storageService.getResultsPublished());
-      setExamStatus(storageService.getExamStatus());
     };
     const unsubscribe = subscribeStorage(updatePublished);
     return () => unsubscribe();
@@ -53,30 +51,6 @@ export const ResultView: React.FC<ResultViewProps> = ({ result, onHome }) => {
   const isOwner = persistedStudent?.student_id?.trim().toLowerCase() === result.student_id?.trim().toLowerCase();
   const isAdmin = authService.isAdminSessionCached();
   const isAuthorized = isOwner || resultsPublished || isAdmin;
-
-  if (examStatus === 'closed' && !isAdmin) {
-    return (
-      <div className="max-w-md mx-auto px-4 py-12 text-center space-y-5">
-        <div className="bg-zinc-900/80 backdrop-blur-xl rounded-3xl border border-amber-500/30 p-8 shadow-2xl space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
-            <Lock className="w-7 h-7" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-xl font-bold text-zinc-100">Exam Portal Closed</h2>
-            <p className="text-xs text-amber-200/90 leading-relaxed font-medium">
-              The exam portal is currently CLOSED by the administrator. Viewing results is locked.
-            </p>
-          </div>
-          <button
-            onClick={handleReturnHome}
-            className="w-full py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold rounded-xl text-xs transition-all border border-zinc-700 cursor-pointer"
-          >
-            Return to Portal Home
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   if (!isAuthorized) {
     return (

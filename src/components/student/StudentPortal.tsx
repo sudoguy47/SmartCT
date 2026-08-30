@@ -30,9 +30,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
   // Fullscreen state
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() => checkIsFullscreen());
 
-  // Live Exam Permission & Duration state
+  // Live Exam Permission, Duration & Results Publishing states
   const [examStatus, setExamStatus] = useState<ExamStatus>(() => storageService.getExamStatus());
   const [examDuration, setExamDuration] = useState<number>(() => storageService.getExamDuration());
+  const [resultsPublished, setResultsPublished] = useState<boolean>(() => storageService.getResultsPublished());
 
   const handleLaunchDemo = () => {
     if (!storageService.getDemoExamOpen()) {
@@ -58,6 +59,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
     const updateSettings = () => {
       setExamStatus(storageService.getExamStatus());
       setExamDuration(storageService.getExamDuration());
+      setResultsPublished(storageService.getResultsPublished());
     };
 
     const unsubscribe = subscribeStorage(updateSettings);
@@ -249,7 +251,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
           <div>
             <p className="font-bold text-amber-300">Exam Portal Closed</p>
             <p className="text-xs text-amber-200/90 mt-0.5 leading-relaxed font-medium">
-              The exam has not started yet. Please wait for the administrator.
+              {resultsPublished
+                ? 'Exam testing is closed. If you have already submitted, search your Student ID to view your published results.'
+                : 'The exam is currently closed. Please wait for the administrator to open the portal.'}
             </p>
           </div>
         </div>
@@ -356,14 +360,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                     </div>
                   </div>
 
-                  {isExamClosed ? (
+                  {!resultsPublished ? (
                     <div className="space-y-2">
-                      <div className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl text-xs text-rose-300 flex items-start gap-2">
-                        <Lock className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <div className="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl text-xs text-amber-300 flex items-start gap-2">
+                        <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <div>
-                          <span className="font-bold text-rose-200">Results Locked</span>
-                          <p className="text-rose-300/80 text-[11px] mt-0.5 leading-relaxed">
-                            The exam portal is currently CLOSED by the administrator. Result viewing is locked.
+                          <span className="font-bold text-amber-200">Results Pending Publication</span>
+                          <p className="text-amber-300/80 text-[11px] mt-0.5 leading-relaxed">
+                            The administrator has not published the official solution keys and answer breakdown yet.
                           </p>
                         </div>
                       </div>
@@ -382,7 +386,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ onStartExam, onVie
                         onViewResult(existingResult);
                         navigate('/result');
                       }}
-                      className="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold rounded-xl text-sm transition-all border border-zinc-700 shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                      className="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                       style={{ paddingTop: '15px', paddingBottom: '15px' }}
                     >
                       <History className="w-4 h-4" /> View Exam Result Breakdown

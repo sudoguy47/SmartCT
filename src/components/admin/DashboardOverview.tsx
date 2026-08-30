@@ -195,7 +195,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               {demoExamOpen
-                ? 'Real-time session monitor separated by Actual Students vs Demo Mode users'
+                ? 'Real-time session monitor separated by Students vs Demo Mode users'
                 : 'Real-time session monitor for active exam sessions'}
             </p>
           </div>
@@ -220,7 +220,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     liveCategory === 'actual' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  Actual ({liveExamTakers.filter((s) => !isDemoStudent(s.student_id, s.student_name)).length})
+                  Students ({liveExamTakers.filter((s) => !isDemoStudent(s.student_id, s.student_name)).length})
                 </button>
                 <button
                   type="button"
@@ -273,7 +273,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-zinc-950 text-zinc-400 font-semibold sticky top-0 border-b border-zinc-800 z-10">
                 <tr>
-                  <th className="py-2.5 px-3">Mode</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3">Student Name</th>
                   <th className="py-2.5 px-3">ID / Batch</th>
@@ -292,24 +291,22 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   return (
                     <React.Fragment key={session.student_id}>
                       <tr className="hover:bg-zinc-800/40 transition-colors">
-                        <td className="py-2.5 px-3 font-sans">
-                          {isDemo ? (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                              <Sparkles className="w-2.5 h-2.5" /> Demo
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                              <GraduationCap className="w-2.5 h-2.5" /> Actual
-                            </span>
-                          )}
-                        </td>
                         <td className="py-2.5 px-3">
                           <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border ${badge.bg}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${session.status === 'Disconnected' ? 'bg-amber-400' : 'bg-emerald-400 animate-ping'}`}></span>
                             {badge.label}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-bold text-zinc-100 font-sans">{session.student_name}</td>
+                        <td className="py-2.5 px-3 font-bold text-zinc-100 font-sans">
+                          <div className="flex items-center gap-1.5">
+                            <span>{session.student_name}</span>
+                            {isDemo && (
+                              <span className="inline-flex items-center gap-1 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                <Sparkles className="w-2.5 h-2.5" /> Demo
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="py-2.5 px-3 text-zinc-400 font-mono">{session.student_id} ({session.roll})</td>
                         <td className="py-2.5 px-3 font-sans text-zinc-300">{session.course}</td>
                         <td className="py-2.5 px-3 font-mono">
@@ -404,7 +401,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  <GraduationCap className="w-3.5 h-3.5" /> Actual ({actualResults.length})
+                  <GraduationCap className="w-3.5 h-3.5" /> Students ({actualResults.length})
                 </button>
                 <button
                   type="button"
@@ -450,7 +447,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-zinc-950/80 text-zinc-400 font-semibold border-b border-zinc-800">
                 <tr>
-                  <th className="py-3.5 px-4">Exam Mode</th>
                   <th className="py-3.5 px-4">Student Name</th>
                   <th className="py-3.5 px-4">Batch No.</th>
                   <th className="py-3.5 px-4">Program</th>
@@ -465,18 +461,16 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   const pct = Math.round((r.score / (r.total_possible_score || 10)) * 100);
                   return (
                     <tr key={r.id} className="hover:bg-zinc-800/40 transition-colors">
-                      <td className="py-3.5 px-4 font-sans">
-                        {isDemo ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                            <Sparkles className="w-3 h-3 text-amber-400" /> Demo Mode
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                            <GraduationCap className="w-3 h-3 text-blue-400" /> Actual Student
-                          </span>
-                        )}
+                      <td className="py-3.5 px-4 font-bold text-zinc-100">
+                        <div className="flex items-center gap-1.5">
+                          <span>{r.student_name}</span>
+                          {isDemo && (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                              <Sparkles className="w-2.5 h-2.5" /> Demo
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-zinc-100">{r.student_name}</td>
                       <td className="py-3.5 px-4 font-mono text-zinc-400">{r.roll}</td>
                       <td className="py-3.5 px-4 text-zinc-300">{r.course}</td>
                       <td className="py-3.5 px-4">

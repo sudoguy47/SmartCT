@@ -328,13 +328,9 @@ export const AntiCheatMonitor: React.FC<AntiCheatMonitorProps> = ({ showToast })
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-sm font-bold text-zinc-100">{s.student_name}</h4>
-                          {isDemo ? (
+                          {isDemo && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
                               <Sparkles className="w-2.5 h-2.5" /> Demo Mode
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                              <GraduationCap className="w-2.5 h-2.5" /> Actual Student
                             </span>
                           )}
                           <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">

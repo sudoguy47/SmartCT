@@ -49,8 +49,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <h1 className="text-sm sm:text-base font-extrabold text-zinc-100 tracking-tight leading-none group-hover:text-blue-400 transition-colors">
               SmartCT
             </h1>
-            <p className="text-[10px] text-zinc-400 mt-0.5 font-medium flex items-center gap-1">
-              <span>Made with</span> <span className="text-rose-500 animate-pulse text-xs">❤️</span> <strong className="text-zinc-200 font-bold">Shreyas</strong>
+            <p className="text-[10px] text-zinc-400 mt-0.5 font-medium truncate">
+              English Examination Portal
             </p>
           </div>
         </Link>
